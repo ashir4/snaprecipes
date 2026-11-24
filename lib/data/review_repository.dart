@@ -80,16 +80,40 @@ class ReviewRepository {
     final clampedRating = rating.clamp(1, 5);
     final trimmedComment = comment.trim().characters.take(300).toString();
 
+    // Fetch user profile from users/{user.uid}
+    DocumentSnapshot<Map<String, dynamic>>? profileDoc;
+    try {
+      profileDoc = await _firestore.collection('users').doc(user.uid).get();
+    } catch (_) {
+      // Fallback gracefully if profile cannot be fetched
+    }
+
+    final profileData = profileDoc?.data();
+    final profileName = profileData?['displayName'] as String?;
+    final authName = user.displayName;
+
+    String rawName = (profileName != null && profileName.trim().isNotEmpty)
+        ? profileName.trim()
+        : ((authName != null && authName.trim().isNotEmpty)
+            ? authName.trim()
+            : 'Home Cook');
+
+    final finalUserName = rawName.characters.take(40).toString();
+    final avatarId = profileData?['avatarId'] as String?;
+
     final docRef = _reviewsCol(recipeId).doc(user.uid);
 
     try {
       final existing = await docRef.get();
 
-      // Build the write map — only the allowed keys.
+      // Build the write map — ONLY the allowed keys:
+      // userId, userName, userPhotoUrl, userAvatar (only if set), rating, comment, madeIt, createdAt, updatedAt
       final Map<String, dynamic> data = {
         'userId': user.uid,
-        'userName': user.displayName ?? 'Anonymous',
+        'userName': finalUserName,
         'userPhotoUrl': user.photoURL,
+        if (avatarId != null && avatarId.trim().isNotEmpty)
+          'userAvatar': avatarId.trim(),
         'rating': clampedRating,
         'comment': trimmedComment,
         'madeIt': madeIt,
@@ -98,8 +122,8 @@ class ReviewRepository {
 
       if (existing.exists) {
         // Preserve original createdAt — do NOT overwrite it on update.
-        // Set only the keys above (merge so createdAt field survives).
-        await docRef.set(data, SetOptions(merge: true));
+        data['createdAt'] = existing.data()?['createdAt'] ?? FieldValue.serverTimestamp();
+        await docRef.set(data);
       } else {
         // New review — also set createdAt.
         data['createdAt'] = FieldValue.serverTimestamp();

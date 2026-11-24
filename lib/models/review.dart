@@ -15,6 +15,9 @@ class Review {
   /// Profile photo URL — may be null for users without an avatar.
   final String? userPhotoUrl;
 
+  /// Chosen food avatar id (e.g. 'strawberry', 'avocado') — nullable.
+  final String? userAvatar;
+
   /// Star rating 1–5.
   final int rating;
 
@@ -34,6 +37,7 @@ class Review {
     required this.userId,
     required this.userName,
     this.userPhotoUrl,
+    this.userAvatar,
     required this.rating,
     required this.comment,
     required this.madeIt,
@@ -44,12 +48,15 @@ class Review {
   // ── Serialisation ──────────────────────────────────────────────────────────
 
   /// Converts to a plain [Map] suitable for Firestore writes.
-  /// Contains ONLY the allowed keys.
+  /// Contains ONLY the allowed keys: userId, userName, userPhotoUrl,
+  /// userAvatar (only if set), rating, comment, madeIt, createdAt, updatedAt.
   Map<String, dynamic> toMap() {
     return {
       'userId': userId,
       'userName': userName,
       'userPhotoUrl': userPhotoUrl,
+      if (userAvatar != null && userAvatar!.trim().isNotEmpty)
+        'userAvatar': userAvatar!.trim(),
       'rating': rating,
       'comment': comment,
       'madeIt': madeIt,
@@ -68,8 +75,9 @@ class Review {
 
     return Review(
       userId: data['userId'] as String? ?? id,
-      userName: data['userName'] as String? ?? 'Anonymous',
+      userName: data['userName'] as String? ?? 'Home Cook',
       userPhotoUrl: data['userPhotoUrl'] as String?,
+      userAvatar: data['userAvatar'] as String?,
       rating: (data['rating'] as num?)?.toInt().clamp(1, 5) ?? 1,
       comment: data['comment'] as String? ?? '',
       madeIt: data['madeIt'] as bool? ?? false,
@@ -82,6 +90,7 @@ class Review {
     String? userId,
     String? userName,
     String? userPhotoUrl,
+    String? userAvatar,
     int? rating,
     String? comment,
     bool? madeIt,
@@ -92,6 +101,7 @@ class Review {
       userId: userId ?? this.userId,
       userName: userName ?? this.userName,
       userPhotoUrl: userPhotoUrl ?? this.userPhotoUrl,
+      userAvatar: userAvatar ?? this.userAvatar,
       rating: rating ?? this.rating,
       comment: comment ?? this.comment,
       madeIt: madeIt ?? this.madeIt,
@@ -105,14 +115,15 @@ class Review {
       identical(this, other) ||
       other is Review &&
           other.userId == userId &&
-          other.updatedAt == updatedAt;
+          other.updatedAt == updatedAt &&
+          other.userAvatar == userAvatar;
 
   @override
-  int get hashCode => Object.hash(userId, updatedAt);
+  int get hashCode => Object.hash(userId, updatedAt, userAvatar);
 
   @override
   String toString() =>
-      'Review(userId: $userId, rating: $rating, madeIt: $madeIt)';
+      'Review(userId: $userId, userName: $userName, rating: $rating, avatar: $userAvatar)';
 }
 
 /// A lightweight summary computed client-side from a list of [Review]s.

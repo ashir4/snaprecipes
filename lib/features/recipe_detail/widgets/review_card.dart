@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_typography.dart';
+import '../../../core/widgets/user_avatar.dart';
 import '../../../data/review_repository.dart';
 import '../../../features/auth/admin_provider.dart';
 import '../../../models/review.dart';
@@ -139,9 +140,11 @@ class ReviewCard extends ConsumerWidget {
           Row(
             children: [
               // Avatar
-              _Avatar(
+              UserAvatar(
+                avatarId: review.userAvatar,
                 photoUrl: review.userPhotoUrl,
                 name: review.userName,
+                size: 40,
               ),
               const SizedBox(width: 10),
 
@@ -266,42 +269,6 @@ class ReviewCard extends ConsumerWidget {
             ),
           ],
         ],
-      ),
-    );
-  }
-}
-
-// ── Avatar ────────────────────────────────────────────────────────────────────
-
-class _Avatar extends StatelessWidget {
-  final String? photoUrl;
-  final String name;
-
-  const _Avatar({required this.photoUrl, required this.name});
-
-  @override
-  Widget build(BuildContext context) {
-    final letter = name.isNotEmpty ? name[0].toUpperCase() : '?';
-
-    if (photoUrl != null && photoUrl!.isNotEmpty) {
-      return CircleAvatar(
-        radius: 20,
-        backgroundImage: NetworkImage(photoUrl!),
-        backgroundColor: AppColors.lightGreenChip,
-        onBackgroundImageError: (_, __) {},
-      );
-    }
-
-    return CircleAvatar(
-      radius: 20,
-      backgroundColor: AppColors.lightGreenChip,
-      child: Text(
-        letter,
-        style: AppTypography.labelLarge.copyWith(
-          color: AppColors.sageDark,
-          fontSize: 16,
-          fontWeight: FontWeight.w700,
-        ),
       ),
     );
   }

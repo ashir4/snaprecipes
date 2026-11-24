@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../../features/admin/add_recipe_screen.dart';
 import '../../features/home/home_screen.dart';
+import '../../features/my_notes/my_notes_screen.dart';
 import '../../features/profile/profile_screen.dart';
 import '../../features/recipe_detail/recipe_detail_screen.dart';
 import '../../features/recipes/recipes_screen.dart';
@@ -103,6 +104,14 @@ final GoRouter appRouter = GoRouter(
         final id = state.pathParameters['id'] ?? '';
         return CookbookDetailScreen(cookbookId: id);
       },
+    ),
+
+    // My Notes
+    GoRoute(
+      path: '/my-notes',
+      name: 'my_notes',
+      parentNavigatorKey: _rootNavigatorKey,
+      builder: (context, state) => const MyNotesScreen(),
     ),
 
     // Admin routes

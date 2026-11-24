@@ -7,9 +7,9 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../core/constants/app_constants.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_typography.dart';
-import '../../core/widgets/tag_chip.dart';
 import '../../data/recipes_provider.dart';
 import '../../models/recipe.dart';
+import '../preferences/default_units_provider.dart';
 import 'widgets/ingredients_section.dart';
 import 'widgets/note_section.dart';
 import 'widgets/nutrition_card.dart';
@@ -18,8 +18,10 @@ import 'widgets/save_to_cookbook_bottom_sheet.dart';
 import 'widgets/steps_section.dart';
 import 'widgets/video_section.dart';
 
-/// Full interactive Recipe Detail Screen with ASMR video player, scalable ingredients,
-/// step tracking, nutrition donut chart, personal notes, and social actions.
+/// Full interactive Recipe Detail Screen.
+/// Layout: video → name → tags → meta → ingredient chips (at-a-glance)
+/// → equipment chips → divider → full scalable ingredient list →
+/// nutrition → steps → notes → reviews → share buttons.
 class RecipeDetailScreen extends ConsumerStatefulWidget {
   final String? recipeId;
 
@@ -41,9 +43,14 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
   void initState() {
     super.initState();
     _servings = 1;
+    // Read default units once at build time; in-recipe changes are purely local.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        setState(() => _isUS = ref.read(defaultUnitsProvider));
+      }
+    });
   }
 
-  /// Returns true if any nutrition value is non-zero (card is worth showing).
   bool _hasNutritionData(Recipe recipe) {
     final n = recipe.nutrition;
     return n.calories > 0 ||
@@ -58,8 +65,7 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
   void _shareRecipe(Recipe recipe) {
     final buffer = StringBuffer();
     buffer.writeln('${recipe.name} (${recipe.category.label})');
-    buffer.writeln('Prep Time: ${recipe.prepTimeFormatted} • Difficulty: ${recipe.difficulty.label}');
-    buffer.writeln('Servings: $_servings');
+    buffer.writeln('Prep: ${recipe.prepTimeFormatted} • ${recipe.difficulty.label}');
     buffer.writeln();
     buffer.writeln('INGREDIENTS:');
     for (final ing in recipe.ingredients) {
@@ -77,13 +83,7 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
     }
     buffer.writeln();
     buffer.writeln('Made with Snap Recipe 🍃');
-
-    SharePlus.instance.share(
-      ShareParams(
-        text: buffer.toString(),
-        subject: recipe.name,
-      ),
-    );
+    SharePlus.instance.share(ShareParams(text: buffer.toString(), subject: recipe.name));
   }
 
   Future<void> _openFacebook() async {
@@ -91,15 +91,13 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
     try {
       final launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
       if (!launched && mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Could not open Facebook link.')),
-        );
+        ScaffoldMessenger.of(context)
+            .showSnackBar(const SnackBar(content: Text('Could not open Facebook link.')));
       }
     } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Could not open Facebook link.')),
-        );
+        ScaffoldMessenger.of(context)
+            .showSnackBar(const SnackBar(content: Text('Could not open Facebook link.')));
       }
     }
   }
@@ -109,18 +107,16 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
     final recipesAsync = ref.watch(recipesProvider);
     final recipe = ref.watch(recipeByIdProvider(widget.recipeId ?? ''));
 
-    // Show spinner while stream hasn't emitted yet
     if (recipesAsync.isLoading) {
       return const Scaffold(
         backgroundColor: AppColors.creamBackground,
-        body: Center(
-          child: CircularProgressIndicator(color: AppColors.sagePrimary),
-        ),
+        body: Center(child: CircularProgressIndicator(color: AppColors.sagePrimary)),
       );
     }
 
     if (recipe == null) {
       return Scaffold(
+        backgroundColor: AppColors.creamBackground,
         appBar: AppBar(title: const Text('Recipe Details')),
         body: Center(
           child: Column(
@@ -130,97 +126,96 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
               const SizedBox(height: 16),
               Text('Recipe Not Found', style: AppTypography.titleLarge),
               const SizedBox(height: 8),
-              ElevatedButton(
-                onPressed: () => context.pop(),
-                child: const Text('Back to Recipes'),
-              ),
+              ElevatedButton(onPressed: () => context.pop(), child: const Text('Go Back')),
             ],
           ),
         ),
       );
     }
 
-    final isFavorite = ref.watch(
-      favoriteRecipeIdsProvider.select((set) => set.contains(recipe.id)),
-    );
-
-    // Initial servings sync with recipe's baseline if not altered
-    final currentServings = _servings == 1 && recipe.servings > 1 ? recipe.servings : _servings;
-    final scaledNutrition = recipe.nutrition.scale(
-      servings: currentServings,
-      baseServings: recipe.servings,
-    );
+    final isFavorite =
+        ref.watch(favoriteRecipeIdsProvider.select((set) => set.contains(recipe.id)));
+    final currentServings =
+        _servings == 1 && recipe.servings > 1 ? recipe.servings : _servings;
+    final scaledNutrition =
+        recipe.nutrition.scale(servings: currentServings, baseServings: recipe.servings);
 
     return Scaffold(
+      backgroundColor: AppColors.creamBackground,
       body: SingleChildScrollView(
         physics: const BouncingScrollPhysics(),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // 1. Top Video / Poster Player with Floating Action Buttons
+            // ── 1. Video / poster with floating buttons ───────────────────
             VideoSection(
               recipe: recipe,
               onBackTap: () => context.pop(),
               isFavorite: isFavorite,
-              onFavoriteTap: () {
-                ref.read(favoriteRecipeIdsProvider.notifier).toggleFavorite(recipe.id);
-              },
-              onSaveToCookbookTap: () {
-                showModalBottomSheet(
-                  context: context,
-                  isScrollControlled: true,
-                  backgroundColor: Colors.transparent,
-                  builder: (context) => SaveToCookbookBottomSheet(recipeId: recipe.id),
-                );
-              },
+              onFavoriteTap: () =>
+                  ref.read(favoriteRecipeIdsProvider.notifier).toggleFavorite(recipe.id),
+              onSaveToCookbookTap: () => showModalBottomSheet(
+                context: context,
+                isScrollControlled: true,
+                backgroundColor: Colors.transparent,
+                builder: (_) => SaveToCookbookBottomSheet(recipeId: recipe.id),
+              ),
             ),
 
-            // 2. Info & Content Section
+            // ── 2. Name + tags + meta ─────────────────────────────────────
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
+              padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Recipe Name
+                  // Recipe name
                   Text(
                     recipe.name,
                     style: AppTypography.displayMedium.copyWith(
                       fontWeight: FontWeight.w800,
                       fontSize: 24,
                       height: 1.25,
+                      color: AppColors.darkForestGreen,
                     ),
                   ),
 
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 10),
 
-                  // Tags Wrap
+                  // Tag pills (white background, border)
                   if (recipe.tags.isNotEmpty) ...[
                     Wrap(
                       spacing: 8,
-                      runSpacing: 8,
+                      runSpacing: 6,
                       children: recipe.tags.map((tag) {
-                        return TagChip(
-                          label: tag,
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                        return Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 12, vertical: 5),
+                          decoration: BoxDecoration(
+                            color: AppColors.surfaceWhite,
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(color: AppColors.borderLight),
+                          ),
+                          child: Text(
+                            tag,
+                            style: AppTypography.labelSmall.copyWith(
+                              color: AppColors.textSecondary,
+                              fontWeight: FontWeight.w600,
+                              fontSize: 12,
+                            ),
+                          ),
                         );
                       }).toList(),
                     ),
-                    const SizedBox(height: 14),
+                    const SizedBox(height: 12),
                   ],
 
-                  // Meta Row: Category, Prep Time, Difficulty
+                  // Meta row: white card — category | prep time | difficulty
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
                     decoration: BoxDecoration(
                       color: AppColors.surfaceWhite,
-                      borderRadius: BorderRadius.circular(16),
-                      boxShadow: [
-                        BoxShadow(
-                          color: AppColors.darkForestGreen.withAlpha(8),
-                          blurRadius: 10,
-                          offset: const Offset(0, 3),
-                        ),
-                      ],
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: AppColors.borderLight),
                     ),
                     child: Row(
                       children: [
@@ -230,14 +225,14 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
                             label: recipe.category.label,
                           ),
                         ),
-                        Container(width: 1, height: 18, color: AppColors.borderLight),
+                        Container(width: 1, height: 16, color: AppColors.borderLight),
                         Expanded(
                           child: _MetaBadge(
                             icon: Icons.access_time_rounded,
                             label: recipe.prepTimeFormatted,
                           ),
                         ),
-                        Container(width: 1, height: 18, color: AppColors.borderLight),
+                        Container(width: 1, height: 16, color: AppColors.borderLight),
                         Expanded(
                           child: _MetaBadge(
                             icon: Icons.bolt_rounded,
@@ -249,79 +244,90 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
                   ),
 
                   const SizedBox(height: 22),
+                ],
+              ),
+            ),
 
-                  // 3–5. Scalable Ingredients & Equipment — hidden when empty
+            // ── 3. Equipment chips (at-a-glance) ─────────────────────────
+            if (recipe.equipment.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 0),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _SectionLabel('EQUIPMENT'),
+                    const SizedBox(height: 10),
+                    _EquipmentChipRow(equipment: recipe.equipment),
+                    const SizedBox(height: 24),
+                    Divider(height: 1, color: AppColors.borderLight.withAlpha(200)),
+                    const SizedBox(height: 24),
+                  ],
+                ),
+              ),
+
+            // ── 4. Full scalable ingredient list (stepper + amounts) ──────
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
                   if (recipe.ingredients.isNotEmpty) ...[
                     IngredientsSection(
                       recipe: recipe,
                       servings: currentServings,
                       isUS: _isUS,
-                      onServingsChanged: (val) {
-                        setState(() {
-                          _servings = val;
-                        });
-                      },
-                      onUnitChanged: (val) {
-                        setState(() {
-                          _isUS = val;
-                        });
-                      },
+                      onServingsChanged: (val) => setState(() => _servings = val),
+                      onUnitChanged: (val) => setState(() => _isUS = val),
                     ),
-                    const SizedBox(height: 24),
+                    const SizedBox(height: 28),
                   ],
 
-                  // 6. Nutrition Facts — hidden when all macros are zero
+                  // ── 5. Nutrition Facts ──────────────────────────────────
                   if (_hasNutritionData(recipe)) ...[
                     NutritionCard(
-                      nutrition: scaledNutrition,
-                      servings: currentServings,
-                    ),
-                    const SizedBox(height: 24),
+                        nutrition: scaledNutrition, servings: currentServings),
+                    const SizedBox(height: 28),
                   ],
 
-                  // 7. Numbered Instructions — hidden when empty
+                  // ── 6. Instructions ─────────────────────────────────────
                   if (recipe.steps.isNotEmpty) ...[
                     StepsSection(
                       steps: recipe.steps,
                       completedSteps: _completedSteps,
-                      onToggleStep: (index) {
-                        setState(() {
-                          if (_completedSteps.contains(index)) {
-                            _completedSteps.remove(index);
-                          } else {
-                            _completedSteps.add(index);
-                          }
-                        });
-                      },
+                      onToggleStep: (index) => setState(() {
+                        if (_completedSteps.contains(index)) {
+                          _completedSteps.remove(index);
+                        } else {
+                          _completedSteps.add(index);
+                        }
+                      }),
                     ),
-                    const SizedBox(height: 24),
+                    const SizedBox(height: 28),
                   ],
 
-                  // 8. Personal Note Section
+                  // ── 7. Personal Note ────────────────────────────────────
                   NoteSection(recipeId: recipe.id),
+                  const SizedBox(height: 28),
 
-                  const SizedBox(height: 24),
-
-                  // 9. Reviews Section
+                  // ── 8. Reviews ──────────────────────────────────────────
                   ReviewsSection(recipeId: recipe.id),
+                  const SizedBox(height: 28),
 
-                  const SizedBox(height: 24),
-
-                  // 10. Bottom Actions: Share & Watch on Facebook
+                  // ── 9. Share + Watch on FB ──────────────────────────────
                   Row(
                     children: [
                       Expanded(
                         child: ElevatedButton.icon(
                           onPressed: () => _shareRecipe(recipe),
-                          icon: const Icon(Icons.share_rounded, size: 18, color: Colors.white),
+                          icon: const Icon(Icons.share_rounded,
+                              size: 18, color: Colors.white),
                           label: const Text('Share Recipe'),
                           style: ElevatedButton.styleFrom(
                             backgroundColor: AppColors.sagePrimary,
                             foregroundColor: Colors.white,
                             padding: const EdgeInsets.symmetric(vertical: 14),
                             shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(16),
-                            ),
+                                borderRadius: BorderRadius.circular(16)),
                           ),
                         ),
                       ),
@@ -329,28 +335,23 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
                       Expanded(
                         child: OutlinedButton.icon(
                           onPressed: _openFacebook,
-                          icon: const Icon(
-                            Icons.video_library_rounded,
-                            size: 18,
-                            color: AppColors.sagePrimary,
-                          ),
-                          label: const Text(
-                            'Watch on FB',
-                            style: TextStyle(fontWeight: FontWeight.w700),
-                          ),
+                          icon: const Icon(Icons.video_library_rounded,
+                              size: 18, color: AppColors.sagePrimary),
+                          label: const Text('Watch on FB',
+                              style: TextStyle(fontWeight: FontWeight.w700)),
                           style: OutlinedButton.styleFrom(
-                            side: const BorderSide(color: AppColors.sagePrimary, width: 1.5),
+                            side: const BorderSide(
+                                color: AppColors.sagePrimary, width: 1.5),
                             padding: const EdgeInsets.symmetric(vertical: 14),
                             shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(16),
-                            ),
+                                borderRadius: BorderRadius.circular(16)),
                           ),
                         ),
                       ),
                     ],
                   ),
 
-                  const SizedBox(height: 30),
+                  const SizedBox(height: 36),
                 ],
               ),
             ),
@@ -361,14 +362,12 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
   }
 }
 
+// ── Meta badge ────────────────────────────────────────────────────────────────
+
 class _MetaBadge extends StatelessWidget {
   final IconData icon;
   final String label;
-
-  const _MetaBadge({
-    required this.icon,
-    required this.label,
-  });
+  const _MetaBadge({required this.icon, required this.label});
 
   @override
   Widget build(BuildContext context) {
@@ -376,8 +375,8 @@ class _MetaBadge extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        Icon(icon, size: 14, color: AppColors.sagePrimary),
-        const SizedBox(width: 4),
+        Icon(icon, size: 13, color: AppColors.sagePrimary),
+        const SizedBox(width: 5),
         Flexible(
           child: Text(
             label,
@@ -385,6 +384,7 @@ class _MetaBadge extends StatelessWidget {
               fontWeight: FontWeight.w700,
               color: AppColors.darkForestGreen,
               fontSize: 11,
+              letterSpacing: 0.2,
             ),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
@@ -392,5 +392,80 @@ class _MetaBadge extends StatelessWidget {
         ),
       ],
     );
+  }
+}
+
+// ── Section label ─────────────────────────────────────────────────────────────
+
+class _SectionLabel extends StatelessWidget {
+  final String text;
+  const _SectionLabel(this.text);
+
+  @override
+  Widget build(BuildContext context) {
+    return Text(
+      text,
+      style: AppTypography.labelSmall.copyWith(
+        color: AppColors.textMuted,
+        letterSpacing: 1.4,
+        fontWeight: FontWeight.w700,
+        fontSize: 11,
+      ),
+    );
+  }
+}
+
+// ── Equipment chip row (at-a-glance, white bg) ────────────────────────────────
+
+class _EquipmentChipRow extends StatelessWidget {
+  final List<String> equipment;
+  const _EquipmentChipRow({required this.equipment});
+
+  @override
+  Widget build(BuildContext context) {
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: equipment.map((item) {
+        final emoji = _emojiForEquipment(item);
+        return Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          decoration: BoxDecoration(
+            color: AppColors.surfaceWhite,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: AppColors.borderLight),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(emoji, style: const TextStyle(fontSize: 15)),
+              const SizedBox(width: 6),
+              Text(
+                item,
+                style: AppTypography.labelMedium.copyWith(
+                  color: AppColors.darkForestGreen,
+                  fontWeight: FontWeight.w600,
+                  fontSize: 13,
+                ),
+              ),
+            ],
+          ),
+        );
+      }).toList(),
+    );
+  }
+
+  String _emojiForEquipment(String item) {
+    const map = <String, String>{
+      'blender': '🥤', 'jar': '🥤', 'mixer': '🍳', 'oven': '🫕',
+      'pan': '🍳', 'pot': '🫕', 'knife': '🔪', 'bowl': '🥣',
+      'whisk': '🥄', 'spatula': '🥄', 'grater': '🧀', 'peeler': '🥄',
+      'glass': '🥛', 'cup': '☕', 'spoon': '🥄', 'fork': '🍴',
+    };
+    final lower = item.toLowerCase().trim();
+    for (final entry in map.entries) {
+      if (lower.contains(entry.key)) return entry.value;
+    }
+    return '🍴';
   }
 }

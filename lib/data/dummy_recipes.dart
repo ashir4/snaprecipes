@@ -8,7 +8,7 @@ const List<Recipe> dummyRecipes = [
   Recipe(
     id: 'banana-strawberry-smoothie',
     name: 'Banana Strawberry Smoothie',
-    category: Category.smoothie,
+    category: 'smoothie',
     prepTimeMinutes: 5,
     difficulty: RecipeDifficulty.easy,
     imageUrl: 'https://images.unsplash.com/photo-1553530666-ba11a7da3888?auto=format&fit=crop&w=900&q=80',
@@ -46,7 +46,7 @@ const List<Recipe> dummyRecipes = [
   Recipe(
     id: 'avocado-smoothie',
     name: 'Creamy Avocado Green Smoothie',
-    category: Category.smoothie,
+    category: 'smoothie',
     prepTimeMinutes: 6,
     difficulty: RecipeDifficulty.easy,
     imageUrl: 'https://images.unsplash.com/photo-1638176066666-ffb2f5d22228?auto=format&fit=crop&w=900&q=80',
@@ -84,7 +84,7 @@ const List<Recipe> dummyRecipes = [
   Recipe(
     id: 'chocolate-milkshake',
     name: 'Decadent Dark Chocolate Milkshake',
-    category: Category.milkshake,
+    category: 'milkshake',
     prepTimeMinutes: 5,
     difficulty: RecipeDifficulty.easy,
     imageUrl: 'https://images.unsplash.com/photo-1572490122747-3968b75cc699?auto=format&fit=crop&w=900&q=80',
@@ -122,7 +122,7 @@ const List<Recipe> dummyRecipes = [
   Recipe(
     id: 'fresh-orange-juice',
     name: 'Sun-Kissed Cold Pressed Orange Juice',
-    category: Category.juice,
+    category: 'juice',
     prepTimeMinutes: 7,
     difficulty: RecipeDifficulty.easy,
     imageUrl: 'https://images.unsplash.com/photo-1613478223719-2ab802602423?auto=format&fit=crop&w=900&q=80',
@@ -158,7 +158,7 @@ const List<Recipe> dummyRecipes = [
   Recipe(
     id: 'lemon-cucumber-mint-water',
     name: 'Lemon Cucumber Mint Spa Water',
-    category: Category.healthy,
+    category: 'healthy',
     prepTimeMinutes: 4,
     difficulty: RecipeDifficulty.easy,
     imageUrl: 'https://images.unsplash.com/photo-1513558161293-cdaf765ed2fd?auto=format&fit=crop&w=900&q=80',
@@ -195,7 +195,7 @@ const List<Recipe> dummyRecipes = [
   Recipe(
     id: 'mango-lassi',
     name: 'Cardamom Infused Mango Lassi',
-    category: Category.smoothie,
+    category: 'smoothie',
     prepTimeMinutes: 5,
     difficulty: RecipeDifficulty.easy,
     imageUrl: 'https://images.unsplash.com/photo-1546173159-315724a31696?auto=format&fit=crop&w=900&q=80',
@@ -234,7 +234,7 @@ const List<Recipe> dummyRecipes = [
   Recipe(
     id: 'mint-lemonade',
     name: 'Frosted Mediterranean Mint Lemonade',
-    category: Category.lemonade,
+    category: 'lemonade',
     prepTimeMinutes: 5,
     difficulty: RecipeDifficulty.easy,
     imageUrl: 'https://images.unsplash.com/photo-1523371067-1ac38df8653a?auto=format&fit=crop&w=900&q=80',
@@ -271,7 +271,7 @@ const List<Recipe> dummyRecipes = [
   Recipe(
     id: 'berry-blast-smoothie',
     name: 'Triple Berry Blast Smoothie',
-    category: Category.smoothie,
+    category: 'smoothie',
     prepTimeMinutes: 5,
     difficulty: RecipeDifficulty.easy,
     imageUrl: 'https://images.unsplash.com/photo-1623065422902-30a2d299bbe4?auto=format&fit=crop&w=900&q=80',
@@ -311,7 +311,7 @@ const List<Recipe> dummyRecipes = [
   Recipe(
     id: 'chocolate-mug-cake',
     name: '5-Minute Chocolate Mug Cake',
-    category: Category.cake,
+    category: 'cake',
     prepTimeMinutes: 5,
     difficulty: RecipeDifficulty.easy,
     imageUrl: 'https://images.unsplash.com/photo-1578985545062-69928b1d9587?auto=format&fit=crop&w=900&q=80',
@@ -349,7 +349,7 @@ const List<Recipe> dummyRecipes = [
   Recipe(
     id: 'oreo-cheesecake-cups',
     name: 'No-Bake Oreo Cheesecake Cups',
-    category: Category.dessert,
+    category: 'dessert',
     prepTimeMinutes: 10,
     difficulty: RecipeDifficulty.easy,
     imageUrl: 'https://images.unsplash.com/photo-1533134242443-d4fd215305ad?auto=format&fit=crop&w=900&q=80',
@@ -386,7 +386,7 @@ const List<Recipe> dummyRecipes = [
   Recipe(
     id: 'banana-pancakes',
     name: '3-Ingredient Banana Pancakes',
-    category: Category.breakfast,
+    category: 'breakfast',
     prepTimeMinutes: 8,
     difficulty: RecipeDifficulty.easy,
     imageUrl: 'https://images.unsplash.com/photo-1528207776546-365bb710ee93?auto=format&fit=crop&w=900&q=80',
@@ -423,7 +423,7 @@ const List<Recipe> dummyRecipes = [
   Recipe(
     id: 'vanilla-sponge-cake',
     name: 'Quick Vanilla Sponge Cake',
-    category: Category.cake,
+    category: 'cake',
     prepTimeMinutes: 15,
     difficulty: RecipeDifficulty.medium,
     imageUrl: 'https://images.unsplash.com/photo-1565958011703-44f9829ba187?auto=format&fit=crop&w=900&q=80',
@@ -462,7 +462,7 @@ const List<Recipe> dummyRecipes = [
   Recipe(
     id: 'peanut-butter-energy-bites',
     name: 'Peanut Butter Energy Bites',
-    category: Category.snack,
+    category: 'snack',
     prepTimeMinutes: 7,
     difficulty: RecipeDifficulty.easy,
     imageUrl: 'https://images.unsplash.com/photo-1590080875515-8a3a8dc5735e?auto=format&fit=crop&w=900&q=80',
@@ -498,7 +498,7 @@ const List<Recipe> dummyRecipes = [
   Recipe(
     id: 'cheesy-garlic-toast',
     name: 'Cheesy Garlic Toast',
-    category: Category.snack,
+    category: 'snack',
     prepTimeMinutes: 6,
     difficulty: RecipeDifficulty.easy,
     imageUrl: 'https://images.unsplash.com/photo-1619895092538-128341789043?auto=format&fit=crop&w=900&q=80',
@@ -535,7 +535,7 @@ const List<Recipe> dummyRecipes = [
   Recipe(
     id: 'fruit-yogurt-parfait',
     name: 'Fruit Yogurt Parfait',
-    category: Category.breakfast,
+    category: 'breakfast',
     prepTimeMinutes: 4,
     difficulty: RecipeDifficulty.easy,
     imageUrl: 'https://images.unsplash.com/photo-1488477181946-6428a0291777?auto=format&fit=crop&w=900&q=80',
@@ -571,7 +571,7 @@ const List<Recipe> dummyRecipes = [
   Recipe(
     id: 'egg-fried-rice',
     name: '10-Minute Egg Fried Rice',
-    category: Category.quickMeal,
+    category: 'quickMeal',
     prepTimeMinutes: 10,
     difficulty: RecipeDifficulty.easy,
     imageUrl: 'https://images.unsplash.com/photo-1603133872878-684f208fb84b?auto=format&fit=crop&w=900&q=80',

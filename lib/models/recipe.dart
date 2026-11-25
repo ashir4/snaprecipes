@@ -1,43 +1,6 @@
 import 'ingredient.dart';
 import 'nutrition.dart';
 
-/// Major categorization groups in Snap Recipe.
-enum CategoryGroup {
-  drinks('Drinks'),
-  food('Food');
-
-  final String label;
-  const CategoryGroup(this.label);
-}
-
-/// Category enum for all recipes across drinks and quick foods.
-enum Category {
-  smoothie('Smoothies', CategoryGroup.drinks),
-  juice('Juices', CategoryGroup.drinks),
-  milkshake('Milkshakes', CategoryGroup.drinks),
-  lemonade('Lemonades', CategoryGroup.drinks),
-  cake('Cakes', CategoryGroup.food),
-  dessert('Desserts', CategoryGroup.food),
-  snack('Snacks', CategoryGroup.food),
-  breakfast('Breakfast', CategoryGroup.food),
-  quickMeal('Quick Meals', CategoryGroup.food),
-  healthy('Healthy', CategoryGroup.food);
-
-  final String label;
-  final CategoryGroup group;
-  const Category(this.label, this.group);
-
-  bool get isDrink => group == CategoryGroup.drinks;
-  bool get isFood => group == CategoryGroup.food;
-
-  static Category fromString(String value) {
-    return Category.values.firstWhere(
-      (cat) => cat.name.toLowerCase() == value.toLowerCase(),
-      orElse: () => Category.smoothie,
-    );
-  }
-}
-
 /// Difficulty level for recipes.
 enum RecipeDifficulty {
   easy('Easy'),
@@ -58,7 +21,7 @@ enum RecipeDifficulty {
 class Recipe {
   final String id;
   final String name;
-  final Category category;
+  final String category;
   final int prepTimeMinutes;
   final RecipeDifficulty difficulty;
   final String imageUrl;
@@ -95,7 +58,7 @@ class Recipe {
   Recipe copyWith({
     String? id,
     String? name,
-    Category? category,
+    String? category,
     int? prepTimeMinutes,
     RecipeDifficulty? difficulty,
     String? imageUrl,
@@ -132,7 +95,7 @@ class Recipe {
     return {
       'id': id,
       'name': name,
-      'category': category.name,
+      'category': category,
       'prepTimeMinutes': prepTimeMinutes,
       'difficulty': difficulty.name,
       'imageUrl': imageUrl,
@@ -152,7 +115,7 @@ class Recipe {
     return Recipe(
       id: map['id'] as String? ?? '',
       name: map['name'] as String? ?? '',
-      category: Category.fromString(map['category'] as String? ?? ''),
+      category: map['category'] as String? ?? 'smoothie',
       prepTimeMinutes: (map['prepTimeMinutes'] as num?)?.toInt() ?? 5,
       difficulty: RecipeDifficulty.fromString(map['difficulty'] as String? ?? 'easy'),
       imageUrl: map['imageUrl'] as String? ?? '',
@@ -174,7 +137,7 @@ class Recipe {
     return Recipe(
       id: id.isNotEmpty ? id : (data['id'] as String? ?? ''),
       name: data['name'] as String? ?? '',
-      category: Category.fromString(data['category'] as String? ?? ''),
+      category: data['category'] as String? ?? 'smoothie',
       prepTimeMinutes: (data['prepTimeMinutes'] as num?)?.toInt() ?? 5,
       difficulty: RecipeDifficulty.fromString(data['difficulty'] as String? ?? 'easy'),
       imageUrl: data['imageUrl'] as String? ?? '',
@@ -195,7 +158,7 @@ class Recipe {
   }
 
   @override
-  String toString() => 'Recipe(id: $id, name: $name, category: ${category.name})';
+  String toString() => 'Recipe(id: $id, name: $name, category: $category)';
 
   @override
   bool operator ==(Object other) {

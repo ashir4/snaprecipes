@@ -7,6 +7,7 @@ import '../../core/theme/app_typography.dart';
 import '../../core/widgets/app_network_image.dart';
 import '../../core/widgets/empty_state.dart';
 import '../../core/widgets/tag_chip.dart';
+import '../../data/category_repository.dart';
 import '../../data/recipes_provider.dart';
 import '../../models/recipe.dart';
 
@@ -237,7 +238,7 @@ class CookbookDetailScreen extends ConsumerWidget {
   }
 }
 
-class _CookbookRecipeItem extends StatelessWidget {
+class _CookbookRecipeItem extends ConsumerWidget {
   final Recipe recipe;
   final VoidCallback onTap;
   final VoidCallback onRemove;
@@ -249,7 +250,8 @@ class _CookbookRecipeItem extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final categoryModel = ref.watch(categoryByIdProvider(recipe.category));
     return Container(
       decoration: BoxDecoration(
         color: AppColors.surfaceWhite,
@@ -329,7 +331,7 @@ class _CookbookRecipeItem extends StatelessWidget {
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         TagChip(
-                          label: recipe.category.label,
+                          label: '${categoryModel.emoji} ${categoryModel.name}',
                           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                         ),
                         Row(

@@ -5,7 +5,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/constants/app_constants.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_typography.dart';
+import '../../data/category_repository.dart';
 import '../../data/recipe_repository.dart';
+import '../../models/category.dart';
 import '../../models/ingredient.dart';
 import '../../models/nutrition.dart';
 import '../../models/recipe.dart';
@@ -117,7 +119,7 @@ class _AddRecipeScreenState extends ConsumerState<AddRecipeScreen> {
   final _equipmentCtrl = TextEditingController();
 
   // ── Dropdown state ─────────────────────────────────────────────────────────
-  Category _category = Category.smoothie;
+  String? _selectedCategoryId;
   RecipeDifficulty _difficulty = RecipeDifficulty.easy;
 
   // ── Ingredients ───────────────────────────────────────────────────────────
@@ -242,10 +244,25 @@ class _AddRecipeScreenState extends ConsumerState<AddRecipeScreen> {
       sodium: _parseDouble(_sodiumCtrl),
     );
 
+    final categoriesAsync = ref.read(categoriesProvider);
+    final categories = categoriesAsync.valueOrNull ?? [];
+    final categoryId = _selectedCategoryId ??
+        (categories.isNotEmpty ? categories.first.id : null);
+
+    if (categoryId == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Please create categories first in Profile > Admin'),
+          backgroundColor: Colors.red,
+        ),
+      );
+      return;
+    }
+
     final recipe = Recipe(
       id: '',
       name: _nameCtrl.text.trim(),
-      category: _category,
+      category: categoryId,
       prepTimeMinutes: int.parse(_prepTimeCtrl.text.trim()),
       difficulty: _difficulty,
       imageUrl: _imageUrlCtrl.text.trim(),
@@ -324,12 +341,44 @@ class _AddRecipeScreenState extends ConsumerState<AddRecipeScreen> {
 
               // ── Category ───────────────────────────────────────────────────
               _SectionLabel('Category *'),
-              _DropdownField<Category>(
-                value: _category,
-                items: Category.values,
-                labelOf: (c) => c.label,
-                onChanged: (v) => setState(() => _category = v!),
-              ),
+              if (ref.watch(categoriesProvider).valueOrNull?.isEmpty ?? true)
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: AppColors.surfaceWhite,
+                    borderRadius: BorderRadius.circular(AppConstants.cardRadius),
+                    border: Border.all(color: AppColors.borderLight),
+                  ),
+                  child: Text(
+                    'Create categories first in Profile > Admin',
+                    style: AppTypography.bodySmall
+                        .copyWith(color: AppColors.textSecondary),
+                  ),
+                )
+              else ...[
+                Builder(builder: (context) {
+                  final categories =
+                      ref.watch(categoriesProvider).valueOrNull ?? [];
+                  final currentVal = (_selectedCategoryId != null &&
+                          categories.any((c) => c.id == _selectedCategoryId))
+                      ? _selectedCategoryId!
+                      : categories.first.id;
+
+                  return _DropdownField<String>(
+                    value: currentVal,
+                    items: categories.map((c) => c.id).toList(),
+                    labelOf: (id) {
+                      final cat = categories.firstWhere(
+                        (c) => c.id == id,
+                        orElse: () => CategoryModel.fallback(id),
+                      );
+                      return '${cat.emoji} ${cat.name}';
+                    },
+                    onChanged: (v) => setState(() => _selectedCategoryId = v),
+                  );
+                }),
+              ],
 
               _gap(),
 

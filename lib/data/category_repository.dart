@@ -19,13 +19,20 @@ class CategoryRepository {
 
   /// Real-time stream of all categories ordered by [order] then [name].
   Stream<List<CategoryModel>> watchCategories() {
-    return _col
-        .orderBy('order')
-        .orderBy('name')
-        .snapshots()
-        .map((snap) => snap.docs
-            .map((doc) => CategoryModel.fromFirestore(doc))
-            .toList());
+    return _col.snapshots().map((snap) {
+      final items = snap.docs
+          .map((doc) => CategoryModel.fromFirestore(doc))
+          .toList();
+      items.sort((a, b) {
+        final orderA = a.order;
+        final orderB = b.order;
+        if (orderA != orderB) {
+          return orderA.compareTo(orderB);
+        }
+        return a.name.toLowerCase().compareTo(b.name.toLowerCase());
+      });
+      return items;
+    });
   }
 
   /// Returns the [CategoryModel] for [id], or null if it does not exist.

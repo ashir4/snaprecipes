@@ -10,6 +10,7 @@ import '../../core/widgets/empty_state.dart';
 import '../../core/widgets/recipe_tile.dart';
 import '../../core/widgets/sort_bottom_sheet.dart';
 import '../../core/widgets/tag_chip.dart';
+import '../../data/category_repository.dart';
 import '../../data/recipes_provider.dart';
 import '../../models/recipe.dart';
 
@@ -107,13 +108,13 @@ class _SavedScreenState extends ConsumerState<SavedScreen> {
   List<Recipe> _filterAndSortRecipes(List<Recipe> recipes) {
     var result = recipes;
 
-    // Filter by search query (name or ingredients)
+    // Filter by search query (name or ingredients or category id)
     if (_searchQuery.isNotEmpty) {
       final query = _searchQuery.toLowerCase();
       result = result.where((r) {
         final matchesName = r.name.toLowerCase().contains(query);
         final matchesIngredient = r.ingredients.any((i) => i.name.toLowerCase().contains(query));
-        final matchesCategory = r.category.label.toLowerCase().contains(query);
+        final matchesCategory = r.category.toLowerCase().contains(query);
         return matchesName || matchesIngredient || matchesCategory;
       }).toList();
     }
@@ -486,6 +487,7 @@ class _RecipeGridCard extends ConsumerWidget {
     final isFavorite = ref.watch(
       favoriteRecipeIdsProvider.select((set) => set.contains(recipe.id)),
     );
+    final categoryModel = ref.watch(categoryByIdProvider(recipe.category));
 
     return Container(
       decoration: BoxDecoration(
@@ -566,7 +568,7 @@ class _RecipeGridCard extends ConsumerWidget {
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         TagChip(
-                          label: recipe.category.label,
+                          label: '${categoryModel.emoji} ${categoryModel.name}',
                           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                         ),
                         Row(

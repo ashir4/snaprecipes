@@ -58,13 +58,14 @@ final quickAndEasyRecipesProvider = Provider<List<Recipe>>((ref) {
   );
 });
 
-/// Recipes filtered by category (or all if category is null).
+/// Recipes filtered by category (or all if category is null or empty).
 final recipesByCategoryProvider =
-    Provider.family<List<Recipe>, Category?>((ref, category) {
+    Provider.family<List<Recipe>, String?>((ref, categoryId) {
   final async = ref.watch(recipesProvider);
   return async.maybeWhen(
-    data: (recipes) =>
-        category == null ? recipes : recipes.where((r) => r.category == category).toList(),
+    data: (recipes) => (categoryId == null || categoryId.isEmpty)
+        ? recipes
+        : recipes.where((r) => r.category == categoryId).toList(),
     orElse: () => [],
   );
 });

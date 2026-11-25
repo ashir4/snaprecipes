@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../data/category_repository.dart';
 import '../../data/recipes_provider.dart';
 import '../../models/recipe.dart';
 import '../theme/app_colors.dart';
@@ -23,6 +24,7 @@ class RecipeTile extends ConsumerWidget {
     final isFavorite = ref.watch(
       favoriteRecipeIdsProvider.select((ids) => ids.contains(recipe.id)),
     );
+    final categoryModel = ref.watch(categoryByIdProvider(recipe.category));
 
     // Short summary of ingredients (e.g. "Strawberries, Banana, Almond Milk...")
     final ingredientSummary = recipe.ingredients.take(3).map((e) => e.name).join(', ');
@@ -90,7 +92,7 @@ class RecipeTile extends ConsumerWidget {
                         runSpacing: 4,
                         children: [
                           TagChip(
-                            label: recipe.category.label,
+                            label: '${categoryModel.emoji} ${categoryModel.name}',
                             padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                           ),
                           Row(
@@ -141,4 +143,3 @@ class RecipeTile extends ConsumerWidget {
     );
   }
 }
-

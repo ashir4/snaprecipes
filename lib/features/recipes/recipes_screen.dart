@@ -5,7 +5,9 @@ import 'package:go_router/go_router.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_typography.dart';
 import '../../core/widgets/recipe_tile.dart';
+import '../../data/category_repository.dart';
 import '../../data/recipes_provider.dart';
+import '../../models/category.dart';
 import '../../models/recipe.dart';
 
 class RecipesScreen extends ConsumerStatefulWidget {
@@ -18,22 +20,15 @@ class RecipesScreen extends ConsumerStatefulWidget {
 }
 
 class _RecipesScreenState extends ConsumerState<RecipesScreen> {
-  late Category? _selectedCategory;
+  String? _selectedCategoryId;
+  String? _selectedGroup; // 'all', 'drinks', 'food' or null
   String _searchQuery = '';
   final TextEditingController _searchCtrl = TextEditingController();
 
   @override
   void initState() {
     super.initState();
-    if (widget.initialCategory != null) {
-      try {
-        _selectedCategory = Category.fromString(widget.initialCategory!);
-      } catch (_) {
-        _selectedCategory = null;
-      }
-    } else {
-      _selectedCategory = null;
-    }
+    _selectedCategoryId = widget.initialCategory;
   }
 
   @override
@@ -42,34 +37,185 @@ class _RecipesScreenState extends ConsumerState<RecipesScreen> {
     super.dispose();
   }
 
-  List<Recipe> _applyFilters(List<Recipe> all) {
+  List<Recipe> _applyFilters(List<Recipe> all, List<CategoryModel> categories) {
     var result = all;
+    final catMap = {for (final c in categories) c.id: c};
 
-    if (_selectedCategory != null) {
-      result = result.where((r) => r.category == _selectedCategory).toList();
+    // Filter by Group (drinks / food)
+    if (_selectedGroup != null && _selectedGroup != 'all') {
+      result = result.where((r) {
+        final cat = catMap[r.category];
+        return cat?.group == _selectedGroup;
+      }).toList();
     }
 
+    // Filter by specific Category
+    if (_selectedCategoryId != null) {
+      result = result.where((r) => r.category == _selectedCategoryId).toList();
+    }
+
+    // Filter by Search Query
     if (_searchQuery.isNotEmpty) {
       final q = _searchQuery.toLowerCase();
       result = result.where((r) {
+        final cat = catMap[r.category];
         final matchName = r.name.toLowerCase().contains(q);
-        final matchCat = r.category.label.toLowerCase().contains(q);
+        final matchCatName = cat?.name.toLowerCase().contains(q) ?? false;
+        final matchCatId = r.category.toLowerCase().contains(q);
         final matchTag = r.tags.any((t) => t.toLowerCase().contains(q));
         final matchIng = r.ingredients.any((i) => i.name.toLowerCase().contains(q));
-        return matchName || matchCat || matchTag || matchIng;
+        return matchName || matchCatName || matchCatId || matchTag || matchIng;
       }).toList();
     }
 
     return result;
   }
 
+  void _openFilterSheet(List<CategoryModel> categories) {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      isScrollControlled: true,
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (context, setSheetState) {
+            return Container(
+              decoration: const BoxDecoration(
+                color: AppColors.creamBackground,
+                borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+              ),
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+              child: SafeArea(
+                top: false,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Center(
+                      child: Container(
+                        width: 40,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: AppColors.textMuted.withAlpha(100),
+                          borderRadius: BorderRadius.circular(2),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text('Filter Recipes',
+                            style: AppTypography.titleMedium
+                                .copyWith(fontWeight: FontWeight.w800)),
+                        TextButton(
+                          onPressed: () {
+                            setState(() {
+                              _selectedGroup = null;
+                              _selectedCategoryId = null;
+                            });
+                            Navigator.pop(context);
+                          },
+                          child: Text('Reset',
+                              style: AppTypography.labelMedium
+                                  .copyWith(color: AppColors.sagePrimary)),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+
+                    // ── Group Option (All / Drinks / Food) ─────────────────
+                    Text('Group', style: AppTypography.labelLarge),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        _FilterGroupOption(
+                          label: 'All',
+                          isSelected: _selectedGroup == null || _selectedGroup == 'all',
+                          onTap: () {
+                            setSheetState(() => _selectedGroup = 'all');
+                            setState(() => _selectedGroup = 'all');
+                          },
+                        ),
+                        const SizedBox(width: 8),
+                        _FilterGroupOption(
+                          label: '🥤 Drinks',
+                          isSelected: _selectedGroup == 'drinks',
+                          onTap: () {
+                            setSheetState(() => _selectedGroup = 'drinks');
+                            setState(() => _selectedGroup = 'drinks');
+                          },
+                        ),
+                        const SizedBox(width: 8),
+                        _FilterGroupOption(
+                          label: '🍽️ Food',
+                          isSelected: _selectedGroup == 'food',
+                          onTap: () {
+                            setSheetState(() => _selectedGroup = 'food');
+                            setState(() => _selectedGroup = 'food');
+                          },
+                        ),
+                      ],
+                    ),
+
+                    const SizedBox(height: 20),
+
+                    // ── Category Option ───────────────────────────────────
+                    Text('Category', style: AppTypography.labelLarge),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        _CategoryChip(
+                          label: 'All',
+                          isSelected: _selectedCategoryId == null,
+                          onTap: () {
+                            setSheetState(() => _selectedCategoryId = null);
+                            setState(() => _selectedCategoryId = null);
+                          },
+                        ),
+                        ...categories
+                            .where((c) =>
+                                _selectedGroup == null ||
+                                _selectedGroup == 'all' ||
+                                c.group == _selectedGroup)
+                            .map((cat) => _CategoryChip(
+                                  label: '${cat.emoji} ${cat.name}',
+                                  isSelected: _selectedCategoryId == cat.id,
+                                  onTap: () {
+                                    setSheetState(() => _selectedCategoryId = cat.id);
+                                    setState(() => _selectedCategoryId = cat.id);
+                                  },
+                                )),
+                      ],
+                    ),
+                    const SizedBox(height: 20),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final recipesAsync = ref.watch(recipesProvider);
+    final categoriesAsync = ref.watch(categoriesProvider);
+    final categories = categoriesAsync.valueOrNull ?? [];
 
-    final appBarTitle = _selectedCategory != null
-        ? _selectedCategory!.label
-        : 'All Recipes';
+    String appBarTitle = 'All Recipes';
+    if (_selectedCategoryId != null) {
+      final selectedCat = ref.watch(categoryByIdProvider(_selectedCategoryId!));
+      appBarTitle = '${selectedCat.emoji} ${selectedCat.name}';
+    } else if (_selectedGroup == 'drinks') {
+      appBarTitle = '🥤 Drinks Recipes';
+    } else if (_selectedGroup == 'food') {
+      appBarTitle = '🍽️ Food Recipes';
+    }
 
     return Scaffold(
       backgroundColor: AppColors.creamBackground,
@@ -81,52 +227,70 @@ class _RecipesScreenState extends ConsumerState<RecipesScreen> {
       ),
       body: Column(
         children: [
-          // ── Search bar ───────────────────────────────────────────────────
+          // ── Search bar & Filter button ───────────────────────────────────
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-            child: Container(
-              decoration: BoxDecoration(
-                color: AppColors.surfaceWhite,
-                borderRadius: BorderRadius.circular(16),
-                boxShadow: [
-                  BoxShadow(
-                    color: AppColors.darkForestGreen.withAlpha(8),
-                    blurRadius: 10,
-                    offset: const Offset(0, 3),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: AppColors.surfaceWhite,
+                      borderRadius: BorderRadius.circular(16),
+                      boxShadow: [
+                        BoxShadow(
+                          color: AppColors.darkForestGreen.withAlpha(8),
+                          blurRadius: 10,
+                          offset: const Offset(0, 3),
+                        ),
+                      ],
+                    ),
+                    child: TextField(
+                      controller: _searchCtrl,
+                      onChanged: (v) => setState(() => _searchQuery = v.trim()),
+                      style: AppTypography.bodyLarge,
+                      decoration: InputDecoration(
+                        hintText: 'Search recipes, ingredients…',
+                        hintStyle: AppTypography.bodyMedium.copyWith(
+                            color: AppColors.textMuted, fontSize: 13),
+                        prefixIcon: const Icon(Icons.search_rounded,
+                            color: AppColors.sagePrimary, size: 20),
+                        suffixIcon: _searchQuery.isNotEmpty
+                            ? IconButton(
+                                icon: const Icon(Icons.clear_rounded,
+                                    size: 18, color: AppColors.textMuted),
+                                onPressed: () {
+                                  _searchCtrl.clear();
+                                  setState(() => _searchQuery = '');
+                                },
+                              )
+                            : null,
+                        border: InputBorder.none,
+                        enabledBorder: InputBorder.none,
+                        focusedBorder: InputBorder.none,
+                        contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 14, vertical: 12),
+                      ),
+                    ),
                   ),
-                ],
-              ),
-              child: TextField(
-                controller: _searchCtrl,
-                onChanged: (v) => setState(() => _searchQuery = v.trim()),
-                style: AppTypography.bodyLarge,
-                decoration: InputDecoration(
-                  hintText: 'Search recipes, ingredients…',
-                  hintStyle: AppTypography.bodyMedium
-                      .copyWith(color: AppColors.textMuted, fontSize: 13),
-                  prefixIcon: const Icon(Icons.search_rounded,
-                      color: AppColors.sagePrimary, size: 20),
-                  suffixIcon: _searchQuery.isNotEmpty
-                      ? IconButton(
-                          icon: const Icon(Icons.clear_rounded,
-                              size: 18, color: AppColors.textMuted),
-                          onPressed: () {
-                            _searchCtrl.clear();
-                            setState(() => _searchQuery = '');
-                          },
-                        )
-                      : null,
-                  border: InputBorder.none,
-                  enabledBorder: InputBorder.none,
-                  focusedBorder: InputBorder.none,
-                  contentPadding:
-                      const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                 ),
-              ),
+                const SizedBox(width: 8),
+                IconButton(
+                  onPressed: () => _openFilterSheet(categories),
+                  icon: const Icon(Icons.tune_rounded, color: AppColors.sagePrimary),
+                  style: IconButton.styleFrom(
+                    backgroundColor: AppColors.surfaceWhite,
+                    padding: const EdgeInsets.all(12),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
 
-          // ── Category filter chips ────────────────────────────────────────
+          // ── Horizontal category chips ────────────────────────────────────
           SizedBox(
             height: 42,
             child: ListView(
@@ -135,14 +299,16 @@ class _RecipesScreenState extends ConsumerState<RecipesScreen> {
               children: [
                 _CategoryChip(
                   label: 'All',
-                  isSelected: _selectedCategory == null,
-                  onTap: () => setState(() => _selectedCategory = null),
+                  isSelected: _selectedCategoryId == null,
+                  onTap: () => setState(() => _selectedCategoryId = null),
                 ),
-                ...Category.values.map((cat) => _CategoryChip(
-                      label: cat.label,
-                      isSelected: _selectedCategory == cat,
-                      onTap: () =>
-                          setState(() => _selectedCategory = cat),
+                ...categories.map((cat) => _CategoryChip(
+                      label: '${cat.emoji} ${cat.name}',
+                      isSelected: _selectedCategoryId == cat.id,
+                      onTap: () => setState(() {
+                        _selectedCategoryId =
+                            _selectedCategoryId == cat.id ? null : cat.id;
+                      }),
                     )),
               ],
             ),
@@ -160,13 +326,13 @@ class _RecipesScreenState extends ConsumerState<RecipesScreen> {
                 onRetry: () => ref.invalidate(recipesProvider),
               ),
               data: (all) {
-                final filtered = _applyFilters(all);
+                final filtered = _applyFilters(all, categories);
                 if (filtered.isEmpty) {
                   return _EmptyView(
                     message: _searchQuery.isNotEmpty
                         ? 'No recipes match "$_searchQuery".'
-                        : _selectedCategory != null
-                            ? 'No ${_selectedCategory!.label} recipes yet.'
+                        : _selectedCategoryId != null
+                            ? 'No recipes found for this category.'
                             : 'No recipes yet. Check back soon!',
                   );
                 }
@@ -198,6 +364,45 @@ class _RecipesScreenState extends ConsumerState<RecipesScreen> {
 // ===========================================================================
 // Small private widgets
 // ===========================================================================
+
+class _FilterGroupOption extends StatelessWidget {
+  const _FilterGroupOption({
+    required this.label,
+    required this.isSelected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool isSelected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Expanded(
+      child: GestureDetector(
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 10),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: isSelected ? AppColors.sagePrimary : AppColors.surfaceWhite,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: isSelected ? AppColors.sagePrimary : AppColors.borderLight,
+            ),
+          ),
+          child: Text(
+            label,
+            style: AppTypography.labelMedium.copyWith(
+              color: isSelected ? Colors.white : AppColors.textPrimary,
+              fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
 
 class _CategoryChip extends StatelessWidget {
   const _CategoryChip({

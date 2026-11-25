@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../../features/admin/add_recipe_screen.dart';
+import '../../features/categories/categories_screen.dart';
 import '../../features/home/home_screen.dart';
 import '../../features/my_notes/my_notes_screen.dart';
 import '../../features/profile/profile_screen.dart';
@@ -78,6 +79,12 @@ final GoRouter appRouter = GoRouter(
     ),
 
     // Sub-screens & Push routes outside bottom nav bar
+    GoRoute(
+      path: '/categories',
+      name: 'categories',
+      parentNavigatorKey: _rootNavigatorKey,
+      builder: (context, state) => const CategoriesScreen(),
+    ),
     GoRoute(
       path: '/recipes',
       name: 'recipes',

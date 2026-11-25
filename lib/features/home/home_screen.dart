@@ -11,8 +11,10 @@ import '../../core/widgets/category_card.dart';
 import '../../core/widgets/recipe_tile.dart';
 import '../../core/widgets/section_title.dart';
 import '../../core/widgets/video_card.dart';
+import '../../data/category_repository.dart';
 import '../../data/recipes_provider.dart';
 import '../../models/recipe.dart';
+import '../auth/admin_provider.dart';
 
 /// The Home (Discover) screen for Snap Recipe.
 class HomeScreen extends ConsumerWidget {
@@ -67,7 +69,7 @@ class HomeScreen extends ConsumerWidget {
 // Main scrollable content
 // ===========================================================================
 
-class _HomeContent extends StatelessWidget {
+class _HomeContent extends ConsumerWidget {
   const _HomeContent({
     required this.recipes,
     required this.quickRecipes,
@@ -79,7 +81,7 @@ class _HomeContent extends StatelessWidget {
   final VoidCallback openFacebook;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     return SingleChildScrollView(
       physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
@@ -92,7 +94,7 @@ class _HomeContent extends StatelessWidget {
           const SizedBox(height: 22),
           _buildPerfectMatchBanner(context),
           const SizedBox(height: 26),
-          _buildCategoriesSection(context),
+          _buildCategoriesSection(context, ref),
           const SizedBox(height: 26),
           _buildLatestVideosSection(context, recipes),
           const SizedBox(height: 26),
@@ -301,65 +303,130 @@ class _HomeContent extends StatelessWidget {
     );
   }
 
-  Widget _buildCategoriesSection(BuildContext context) {
-    final categories = [
-      (Category.smoothie, 'Smoothies',
-          'https://images.unsplash.com/photo-1553530666-ba11a7da3888?auto=format&fit=crop&w=600&q=80'),
-      (Category.juice, 'Juices',
-          'https://images.unsplash.com/photo-1613478223719-2ab802602423?auto=format&fit=crop&w=600&q=80'),
-      (Category.milkshake, 'Milkshakes',
-          'https://images.unsplash.com/photo-1572490122747-3968b75cc699?auto=format&fit=crop&w=600&q=80'),
-      (Category.lemonade, 'Lemonades',
-          'https://images.unsplash.com/photo-1523371067-1ac38df8653a?auto=format&fit=crop&w=600&q=80'),
-      (Category.cake, 'Cakes',
-          'https://images.unsplash.com/photo-1578985545062-69928b1d9587?auto=format&fit=crop&w=600&q=80'),
-      (Category.dessert, 'Desserts',
-          'https://images.unsplash.com/photo-1533134242443-d4fd215305ad?auto=format&fit=crop&w=600&q=80'),
-      (Category.snack, 'Snacks',
-          'https://images.unsplash.com/photo-1590080875515-8a3a8dc5735e?auto=format&fit=crop&w=600&q=80'),
-      (Category.breakfast, 'Breakfast',
-          'https://images.unsplash.com/photo-1528207776546-365bb710ee93?auto=format&fit=crop&w=600&q=80'),
-    ];
+  Widget _buildCategoriesSection(BuildContext context, WidgetRef ref) {
+    final categoriesAsync = ref.watch(categoriesProvider);
+    final isAdmin = ref.watch(isAdminProvider);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const SectionTitle(title: 'CATEGORIES'),
         const SizedBox(height: 8),
-        GridView.builder(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          itemCount: categories.length,
-          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: 2,
-            crossAxisSpacing: 14,
-            mainAxisSpacing: 14,
-            childAspectRatio: 1.15,
-          ),
-          itemBuilder: (context, index) {
-            final item = categories[index];
-            return CategoryCard(
-              category: item.$1,
-              title: item.$2,
-              imageUrl: item.$3,
-              onTap: () => context.push('/recipes?category=${item.$1.name}'),
-            );
-          },
-        ),
-        const SizedBox(height: 6),
-        Center(
-          child: TextButton(
-            onPressed: () => context.push('/recipes'),
-            child: Text(
-              'Show More',
-              style: AppTypography.labelMedium.copyWith(
-                color: AppColors.sagePrimary,
-                decoration: TextDecoration.underline,
-                decorationColor: AppColors.sagePrimary,
-                fontWeight: FontWeight.w600,
-              ),
+        categoriesAsync.when(
+          loading: () => const SizedBox(
+            height: 120,
+            child: Center(
+              child: CircularProgressIndicator(color: AppColors.sagePrimary),
             ),
           ),
+          error: (err, stack) => Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: AppColors.surfaceWhite,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: AppColors.borderLight),
+            ),
+            child: Column(
+              children: [
+                const Icon(Icons.error_outline_rounded,
+                    color: Colors.redAccent, size: 28),
+                const SizedBox(height: 6),
+                Text(
+                  'Failed to load categories',
+                  style: AppTypography.titleSmall,
+                ),
+                const SizedBox(height: 10),
+                ElevatedButton.icon(
+                  onPressed: () => ref.invalidate(categoriesProvider),
+                  icon: const Icon(Icons.refresh_rounded, size: 16),
+                  label: const Text('Retry'),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.sagePrimary,
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          data: (categories) {
+            if (categories.isEmpty) {
+              return Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(20),
+                decoration: BoxDecoration(
+                  color: AppColors.surfaceWhite,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: AppColors.borderLight),
+                ),
+                child: Column(
+                  children: [
+                    const Text('🍽️', style: TextStyle(fontSize: 32)),
+                    const SizedBox(height: 6),
+                    Text(
+                      'No categories available yet.',
+                      style: AppTypography.titleSmall,
+                    ),
+                    if (isAdmin) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        'Profile > Admin > Create default categories',
+                        textAlign: TextAlign.center,
+                        style: AppTypography.bodySmall
+                            .copyWith(color: AppColors.textSecondary),
+                      ),
+                    ],
+                  ],
+                ),
+              );
+            }
+
+            final displayCategories = categories.take(8).toList();
+
+            return Column(
+              children: [
+                GridView.builder(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  itemCount: displayCategories.length,
+                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: 2,
+                    crossAxisSpacing: 14,
+                    mainAxisSpacing: 14,
+                    childAspectRatio: 1.15,
+                  ),
+                  itemBuilder: (context, index) {
+                    final item = displayCategories[index];
+                    return CategoryCard(
+                      category: item,
+                      index: index,
+                      onTap: () =>
+                          context.push('/recipes?category=${item.id}'),
+                    );
+                  },
+                ),
+                const SizedBox(height: 6),
+                Center(
+                  child: TextButton(
+                    onPressed: () => context.push('/categories'),
+                    child: Text(
+                      'Show More',
+                      style: AppTypography.labelMedium.copyWith(
+                        color: AppColors.sagePrimary,
+                        decoration: TextDecoration.underline,
+                        decorationColor: AppColors.sagePrimary,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            );
+          },
         ),
       ],
     );

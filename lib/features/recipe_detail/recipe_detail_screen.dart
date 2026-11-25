@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../core/constants/app_constants.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_typography.dart';
+import '../../data/category_repository.dart';
 import '../../data/recipes_provider.dart';
 import '../../models/recipe.dart';
 import '../preferences/default_units_provider.dart';
@@ -62,9 +63,9 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
         n.sodium > 0;
   }
 
-  void _shareRecipe(Recipe recipe) {
+  void _shareRecipe(Recipe recipe, String categoryLabel) {
     final buffer = StringBuffer();
-    buffer.writeln('${recipe.name} (${recipe.category.label})');
+    buffer.writeln('${recipe.name} ($categoryLabel)');
     buffer.writeln('Prep: ${recipe.prepTimeFormatted} • ${recipe.difficulty.label}');
     buffer.writeln();
     buffer.writeln('INGREDIENTS:');
@@ -135,6 +136,8 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
 
     final isFavorite =
         ref.watch(favoriteRecipeIdsProvider.select((set) => set.contains(recipe.id)));
+    final categoryModel = ref.watch(categoryByIdProvider(recipe.category));
+    final categoryLabel = '${categoryModel.emoji} ${categoryModel.name}';
     final currentServings =
         _servings == 1 && recipe.servings > 1 ? recipe.servings : _servings;
     final scaledNutrition =
@@ -222,7 +225,7 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
                         Expanded(
                           child: _MetaBadge(
                             icon: Icons.category_rounded,
-                            label: recipe.category.label,
+                            label: categoryLabel,
                           ),
                         ),
                         Container(width: 1, height: 16, color: AppColors.borderLight),
@@ -318,7 +321,7 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
                     children: [
                       Expanded(
                         child: ElevatedButton.icon(
-                          onPressed: () => _shareRecipe(recipe),
+                          onPressed: () => _shareRecipe(recipe, categoryLabel),
                           icon: const Icon(Icons.share_rounded,
                               size: 18, color: Colors.white),
                           label: const Text('Share Recipe'),

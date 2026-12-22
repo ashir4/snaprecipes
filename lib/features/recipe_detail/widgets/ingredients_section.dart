@@ -5,7 +5,6 @@ import '../../../core/utils/food_emoji.dart';
 import '../../../models/recipe.dart';
 
 /// Scalable ingredient list section (servings stepper + unit toggle + per-ingredient rows).
-/// The at-a-glance ingredient/equipment chips are shown above in RecipeDetailScreen.
 class IngredientsSection extends StatelessWidget {
   final Recipe recipe;
   final int servings;
@@ -96,9 +95,14 @@ class _ServingsControl extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
+    return SizedBox(
+      width: double.infinity,
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 12,
+        runSpacing: 10,
+        children: [
         // − count + stepper with "Servings" label
         Row(
           mainAxisSize: MainAxisSize.min,
@@ -158,6 +162,7 @@ class _ServingsControl extends StatelessWidget {
           ),
         ),
       ],
+    ),
     );
   }
 }
@@ -303,40 +308,6 @@ class _IngredientRow extends StatelessWidget {
             ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-// ── Equipment chip ────────────────────────────────────────────────────────────
-
-class _EquipmentChip extends StatelessWidget {
-  final String item;
-  const _EquipmentChip({required this.item});
-
-  @override
-  Widget build(BuildContext context) {
-    final emoji = FoodEmoji.forEquipment(item);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(
-        color: AppColors.surfaceWhite,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AppColors.borderLight),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(emoji, style: const TextStyle(fontSize: 15)),
-          const SizedBox(width: 6),
-          Text(
-            item,
-            style: AppTypography.labelMedium.copyWith(
-              color: AppColors.darkForestGreen,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ],
       ),
     );
   }

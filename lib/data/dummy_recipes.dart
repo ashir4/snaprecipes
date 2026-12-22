@@ -13,7 +13,6 @@ const List<Recipe> dummyRecipes = [
     difficulty: RecipeDifficulty.easy,
     imageUrl: 'https://images.unsplash.com/photo-1553530666-ba11a7da3888?auto=format&fit=crop&w=900&q=80',
     videoUrl: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4',
-    tags: ['Breakfast', 'Quick Prep', 'Antioxidants', 'Kid Friendly'],
     ingredients: [
       Ingredient(name: 'Ripe Bananas', metricAmount: 150, metricUnit: 'g', usAmount: 1, usUnit: 'large'),
       Ingredient(name: 'Fresh Strawberries', metricAmount: 180, metricUnit: 'g', usAmount: 1.25, usUnit: 'cups'),
@@ -22,7 +21,6 @@ const List<Recipe> dummyRecipes = [
       Ingredient(name: 'Raw Honey', metricAmount: 15, metricUnit: 'ml', usAmount: 1, usUnit: 'tbsp'),
       Ingredient(name: 'Crushed Ice', metricAmount: 80, metricUnit: 'g', usAmount: 0.5, usUnit: 'cup'),
     ],
-    equipment: ['High-Speed Blender', 'Measuring Spoons', 'Tall Glass', 'Eco Straw'],
     steps: [
       'Gently peel the banana and slice into soft rounds.',
       'Rinse vibrant ripe strawberries under cold water and hull the tops.',
@@ -41,7 +39,7 @@ const List<Recipe> dummyRecipes = [
       fiber: 6.5,
       sodium: 110.0,
     ),
-    isFavorite: true,
+    isFavorite: false,
   ),
   Recipe(
     id: 'avocado-smoothie',
@@ -51,7 +49,6 @@ const List<Recipe> dummyRecipes = [
     difficulty: RecipeDifficulty.easy,
     imageUrl: 'https://images.unsplash.com/photo-1638176066666-ffb2f5d22228?auto=format&fit=crop&w=900&q=80',
     videoUrl: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerEscapes.mp4',
-    tags: ['Keto Friendly', 'Healthy Fats', 'Energy Boost', 'Vegan'],
     ingredients: [
       Ingredient(name: 'Hass Avocado', metricAmount: 100, metricUnit: 'g', usAmount: 0.5, usUnit: 'medium'),
       Ingredient(name: 'Baby Spinach leaves', metricAmount: 40, metricUnit: 'g', usAmount: 1, usUnit: 'cup'),
@@ -60,7 +57,6 @@ const List<Recipe> dummyRecipes = [
       Ingredient(name: 'Lime Juice', metricAmount: 15, metricUnit: 'ml', usAmount: 1, usUnit: 'tbsp'),
       Ingredient(name: 'Pure Maple Syrup', metricAmount: 15, metricUnit: 'ml', usAmount: 1, usUnit: 'tbsp'),
     ],
-    equipment: ['Blender', 'Measuring Cup', 'Chef Knife', 'Serving Glass'],
     steps: [
       'Slice avocado lengthwise, gently twist open, and scoop rich emerald flesh.',
       'Wash fresh tender spinach leaves and place into blender.',
@@ -89,7 +85,6 @@ const List<Recipe> dummyRecipes = [
     difficulty: RecipeDifficulty.easy,
     imageUrl: 'https://images.unsplash.com/photo-1572490122747-3968b75cc699?auto=format&fit=crop&w=900&q=80',
     videoUrl: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerFun.mp4',
-    tags: ['Indulgent', 'Dessert', 'Chocolate Lover', 'ASMR Crunch'],
     ingredients: [
       Ingredient(name: 'Vanilla Bean Ice Cream', metricAmount: 220, metricUnit: 'g', usAmount: 2, usUnit: 'scoops'),
       Ingredient(name: 'Whole Milk', metricAmount: 120, metricUnit: 'ml', usAmount: 0.5, usUnit: 'cup'),
@@ -98,7 +93,6 @@ const List<Recipe> dummyRecipes = [
       Ingredient(name: 'Whipped Cream', metricAmount: 30, metricUnit: 'g', usAmount: 0.25, usUnit: 'cup'),
       Ingredient(name: 'Dark Chocolate Shavings', metricAmount: 10, metricUnit: 'g', usAmount: 1, usUnit: 'tbsp'),
     ],
-    equipment: ['Heavy-Duty Blender', 'Ice Cream Scoop', 'Tall Soda Fountain Glass', 'Long Spoon'],
     steps: [
       'Drizzle melted dark chocolate fudge along the inner glass walls for artistic drips.',
       'Drop scoops of velvety ice cream into blender jar.',
@@ -117,7 +111,7 @@ const List<Recipe> dummyRecipes = [
       fiber: 4.2,
       sodium: 170.0,
     ),
-    isFavorite: true,
+    isFavorite: false,
   ),
   Recipe(
     id: 'fresh-orange-juice',
@@ -127,14 +121,12 @@ const List<Recipe> dummyRecipes = [
     difficulty: RecipeDifficulty.easy,
     imageUrl: 'https://images.unsplash.com/photo-1613478223719-2ab802602423?auto=format&fit=crop&w=900&q=80',
     videoUrl: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerJoyBlazes.mp4',
-    tags: ['Vitamin C', 'Immunity', 'Fresh Pressed', 'Morning Ritual'],
     ingredients: [
       Ingredient(name: 'Valencia Oranges', metricAmount: 600, metricUnit: 'g', usAmount: 4, usUnit: 'large'),
       Ingredient(name: 'Blood Orange (for color)', metricAmount: 150, metricUnit: 'g', usAmount: 1, usUnit: 'medium'),
       Ingredient(name: 'Fresh Ginger', metricAmount: 5, metricUnit: 'g', usAmount: 0.5, usUnit: 'inch coin'),
       Ingredient(name: 'Clear Ice Spheres', metricAmount: 60, metricUnit: 'g', usAmount: 2, usUnit: 'cubes'),
     ],
-    equipment: ['Citrus Juicer / Press', 'Fine Mesh Strainer', 'Glass Carafe', 'Tumbler'],
     steps: [
       'Firmly roll cold oranges on the board to loosen aromatic citrus juices.',
       'Slice in half cleanly, revealing bright gem-like orange segments.',
@@ -163,7 +155,6 @@ const List<Recipe> dummyRecipes = [
     difficulty: RecipeDifficulty.easy,
     imageUrl: 'https://images.unsplash.com/photo-1513558161293-cdaf765ed2fd?auto=format&fit=crop&w=900&q=80',
     videoUrl: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/WeAreGoingOnBullrun.mp4',
-    tags: ['Detox', 'Hydration', 'Zero Sugar', 'Calming'],
     ingredients: [
       Ingredient(name: 'English Cucumber', metricAmount: 100, metricUnit: 'g', usAmount: 0.5, usUnit: 'medium'),
       Ingredient(name: 'Meyer Lemon', metricAmount: 80, metricUnit: 'g', usAmount: 1, usUnit: 'whole'),
@@ -171,7 +162,6 @@ const List<Recipe> dummyRecipes = [
       Ingredient(name: 'Cold Spring Water', metricAmount: 750, metricUnit: 'ml', usAmount: 3, usUnit: 'cups'),
       Ingredient(name: 'Ice Cubes', metricAmount: 100, metricUnit: 'g', usAmount: 1, usUnit: 'cup'),
     ],
-    equipment: ['Glass Pitcher', 'Mandoline Slicer', 'Wooden Muddler', 'Highball Glass'],
     steps: [
       'Thinly ribbon cucumber using a mandoline slicer for elegant folds.',
       'Slice juicy lemon into delicate translucent circles.',
@@ -200,7 +190,6 @@ const List<Recipe> dummyRecipes = [
     difficulty: RecipeDifficulty.easy,
     imageUrl: 'https://images.unsplash.com/photo-1546173159-315724a31696?auto=format&fit=crop&w=900&q=80',
     videoUrl: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/WhatCarCanYouGetForAGrand.mp4',
-    tags: ['Authentic', 'Sweet & Creamy', 'Cardamom', 'Probiotic'],
     ingredients: [
       Ingredient(name: 'Alphonso Mango Pulp', metricAmount: 200, metricUnit: 'g', usAmount: 1, usUnit: 'cup'),
       Ingredient(name: 'Plain Whole Milk Yogurt', metricAmount: 200, metricUnit: 'g', usAmount: 1, usUnit: 'cup'),
@@ -210,7 +199,6 @@ const List<Recipe> dummyRecipes = [
       Ingredient(name: 'Saffron Threads', metricAmount: 0.1, metricUnit: 'g', usAmount: 4, usUnit: 'strands'),
       Ingredient(name: 'Slivered Pistachios', metricAmount: 5, metricUnit: 'g', usAmount: 1, usUnit: 'tsp'),
     ],
-    equipment: ['High-Speed Blender', 'Spice Grinder', 'Traditional Clay or Glass Cup'],
     steps: [
       'Bloom saffron strands in a spoonful of lukewarm milk for 5 minutes.',
       'Combine sweet Alphonso mango pulp and thick yogurt in blender.',
@@ -229,7 +217,7 @@ const List<Recipe> dummyRecipes = [
       fiber: 2.5,
       sodium: 95.0,
     ),
-    isFavorite: true,
+    isFavorite: false,
   ),
   Recipe(
     id: 'mint-lemonade',
@@ -239,7 +227,6 @@ const List<Recipe> dummyRecipes = [
     difficulty: RecipeDifficulty.easy,
     imageUrl: 'https://images.unsplash.com/photo-1523371067-1ac38df8653a?auto=format&fit=crop&w=900&q=80',
     videoUrl: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/TearsOfSteel.mp4',
-    tags: ['Ultra Refreshing', 'Summer Classic', 'Herbal Crisp', 'Crushed Ice'],
     ingredients: [
       Ingredient(name: 'Fresh Lemon Juice', metricAmount: 100, metricUnit: 'ml', usAmount: 0.5, usUnit: 'cup'),
       Ingredient(name: 'Fresh Spearmint Leaves', metricAmount: 20, metricUnit: 'g', usAmount: 1, usUnit: 'cup'),
@@ -247,7 +234,6 @@ const List<Recipe> dummyRecipes = [
       Ingredient(name: 'Cold Sparkling Water', metricAmount: 200, metricUnit: 'ml', usAmount: 0.75, usUnit: 'cup'),
       Ingredient(name: 'Crushed Ice', metricAmount: 150, metricUnit: 'g', usAmount: 1.5, usUnit: 'cups'),
     ],
-    equipment: ['High-Speed Blender', 'Citrus Squeezer', 'Mason Jar Glass', 'Paper Straw'],
     steps: [
       'Squeeze vibrant yellow lemons until you have clear, tart juice.',
       'Pluck fresh fragrant spearmint leaves from their stems.',
@@ -276,7 +262,6 @@ const List<Recipe> dummyRecipes = [
     difficulty: RecipeDifficulty.easy,
     imageUrl: 'https://images.unsplash.com/photo-1623065422902-30a2d299bbe4?auto=format&fit=crop&w=900&q=80',
     videoUrl: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/Sintel.mp4',
-    tags: ['Antioxidant Rich', 'Superfood', 'Immunity Boost', 'Vibrant'],
     ingredients: [
       Ingredient(name: 'Frozen Blueberries', metricAmount: 80, metricUnit: 'g', usAmount: 0.5, usUnit: 'cup'),
       Ingredient(name: 'Frozen Blackberries', metricAmount: 70, metricUnit: 'g', usAmount: 0.5, usUnit: 'cup'),
@@ -285,7 +270,6 @@ const List<Recipe> dummyRecipes = [
       Ingredient(name: 'Ground Flaxseed', metricAmount: 10, metricUnit: 'g', usAmount: 1, usUnit: 'tbsp'),
       Ingredient(name: 'Agave Nectar', metricAmount: 15, metricUnit: 'ml', usAmount: 1, usUnit: 'tbsp'),
     ],
-    equipment: ['High-Power Blender', 'Measuring Spoons', 'Glass Smoothie Jar', 'Wide Straw'],
     steps: [
       'Measure out frozen wild blueberries, plump blackberries, and tart raspberries.',
       'Pour oat milk into blender base first for smooth vortex blending.',
@@ -316,7 +300,6 @@ const List<Recipe> dummyRecipes = [
     difficulty: RecipeDifficulty.easy,
     imageUrl: 'https://images.unsplash.com/photo-1578985545062-69928b1d9587?auto=format&fit=crop&w=900&q=80',
     videoUrl: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4',
-    tags: ['Microwave', 'Chocolate Lava', 'Midnight Craving', 'Quick Dessert'],
     ingredients: [
       Ingredient(name: 'All-Purpose Flour', metricAmount: 40, metricUnit: 'g', usAmount: 4, usUnit: 'tbsp'),
       Ingredient(name: 'Granulated Sugar', metricAmount: 30, metricUnit: 'g', usAmount: 2, usUnit: 'tbsp'),
@@ -326,7 +309,6 @@ const List<Recipe> dummyRecipes = [
       Ingredient(name: 'Melted Butter', metricAmount: 20, metricUnit: 'ml', usAmount: 1.5, usUnit: 'tbsp'),
       Ingredient(name: 'Dark Chocolate Chips', metricAmount: 15, metricUnit: 'g', usAmount: 1, usUnit: 'tbsp'),
     ],
-    equipment: ['Ceramic Mug (Microwave Safe)', 'Fork', 'Measuring Spoons'],
     steps: [
       'Whisk flour, sugar, cocoa powder, and baking powder in the mug until well mixed.',
       'Pour in milk and melted butter; stir with a fork until silky and lump-free.',
@@ -344,7 +326,7 @@ const List<Recipe> dummyRecipes = [
       fiber: 2.8,
       sodium: 180.0,
     ),
-    isFavorite: true,
+    isFavorite: false,
   ),
   Recipe(
     id: 'oreo-cheesecake-cups',
@@ -354,7 +336,6 @@ const List<Recipe> dummyRecipes = [
     difficulty: RecipeDifficulty.easy,
     imageUrl: 'https://images.unsplash.com/photo-1533134242443-d4fd215305ad?auto=format&fit=crop&w=900&q=80',
     videoUrl: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ElephantsDream.mp4',
-    tags: ['No-Bake', 'Cookies & Cream', 'Party Treat', 'Chilled'],
     ingredients: [
       Ingredient(name: 'Oreo Cookies', metricAmount: 100, metricUnit: 'g', usAmount: 8, usUnit: 'cookies'),
       Ingredient(name: 'Cream Cheese (Softened)', metricAmount: 150, metricUnit: 'g', usAmount: 5.3, usUnit: 'oz'),
@@ -362,7 +343,6 @@ const List<Recipe> dummyRecipes = [
       Ingredient(name: 'Powdered Sugar', metricAmount: 25, metricUnit: 'g', usAmount: 2, usUnit: 'tbsp'),
       Ingredient(name: 'Pure Vanilla Extract', metricAmount: 5, metricUnit: 'ml', usAmount: 1, usUnit: 'tsp'),
     ],
-    equipment: ['Zip Bag & Rolling Pin', 'Mixing Bowl', '2 Glass Dessert Cups', 'Spatula'],
     steps: [
       'Place 6 Oreos in a sealed zip bag and crush into chunky crumbs with rolling pin.',
       'In a bowl, beat softened cream cheese, powdered sugar, and vanilla until velvety smooth.',
@@ -381,7 +361,7 @@ const List<Recipe> dummyRecipes = [
       fiber: 1.5,
       sodium: 240.0,
     ),
-    isFavorite: true,
+    isFavorite: false,
   ),
   Recipe(
     id: 'banana-pancakes',
@@ -391,7 +371,6 @@ const List<Recipe> dummyRecipes = [
     difficulty: RecipeDifficulty.easy,
     imageUrl: 'https://images.unsplash.com/photo-1528207776546-365bb710ee93?auto=format&fit=crop&w=900&q=80',
     videoUrl: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/SubaruOutbackSeeTheWorld.mp4',
-    tags: ['Gluten-Free', 'High Protein', 'Fluffy', '3 Ingredients'],
     ingredients: [
       Ingredient(name: 'Ripe Bananas', metricAmount: 200, metricUnit: 'g', usAmount: 2, usUnit: 'medium'),
       Ingredient(name: 'Large Eggs', metricAmount: 100, metricUnit: 'g', usAmount: 2, usUnit: 'whole'),
@@ -399,7 +378,6 @@ const List<Recipe> dummyRecipes = [
       Ingredient(name: 'Ground Cinnamon (Optional)', metricAmount: 2, metricUnit: 'g', usAmount: 0.5, usUnit: 'tsp'),
       Ingredient(name: 'Butter for skillet', metricAmount: 10, metricUnit: 'g', usAmount: 0.75, usUnit: 'tbsp'),
     ],
-    equipment: ['Non-Stick Skillet', 'Fork', 'Silicone Spatula', 'Mixing Bowl'],
     steps: [
       'Peel ripe bananas and mash with a fork in a bowl until pudding-smooth.',
       'Whisk in 2 large eggs, rolled oats, and ground cinnamon until batter is cohesive.',
@@ -428,7 +406,6 @@ const List<Recipe> dummyRecipes = [
     difficulty: RecipeDifficulty.medium,
     imageUrl: 'https://images.unsplash.com/photo-1565958011703-44f9829ba187?auto=format&fit=crop&w=900&q=80',
     videoUrl: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/WeAreGoingOnBullrun.mp4',
-    tags: ['Fluffy', 'Afternoon Tea', 'Baking Classic', 'Golden Crust'],
     ingredients: [
       Ingredient(name: 'Cake Flour', metricAmount: 120, metricUnit: 'g', usAmount: 1, usUnit: 'cup'),
       Ingredient(name: 'Fine Granulated Sugar', metricAmount: 100, metricUnit: 'g', usAmount: 0.5, usUnit: 'cup'),
@@ -438,7 +415,6 @@ const List<Recipe> dummyRecipes = [
       Ingredient(name: 'Baking Powder', metricAmount: 5, metricUnit: 'g', usAmount: 1, usUnit: 'tsp'),
       Ingredient(name: 'Pure Vanilla Extract', metricAmount: 5, metricUnit: 'ml', usAmount: 1, usUnit: 'tsp'),
     ],
-    equipment: ['6-inch Cake Pan', 'Hand Mixer', 'Sifter', 'Silicone Spatula'],
     steps: [
       'Preheat oven to 175°C (350°F) and grease a 6-inch round cake pan.',
       'Beat eggs and sugar with a hand mixer on high for 4 minutes until thick and pale.',
@@ -467,7 +443,6 @@ const List<Recipe> dummyRecipes = [
     difficulty: RecipeDifficulty.easy,
     imageUrl: 'https://images.unsplash.com/photo-1590080875515-8a3a8dc5735e?auto=format&fit=crop&w=900&q=80',
     videoUrl: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4',
-    tags: ['Pre-Workout', 'No-Bake', 'Protein Snack', 'Kid Approved'],
     ingredients: [
       Ingredient(name: 'Rolled Oats', metricAmount: 90, metricUnit: 'g', usAmount: 1, usUnit: 'cup'),
       Ingredient(name: 'Creamy Peanut Butter', metricAmount: 120, metricUnit: 'g', usAmount: 0.5, usUnit: 'cup'),
@@ -475,7 +450,6 @@ const List<Recipe> dummyRecipes = [
       Ingredient(name: 'Chia Seeds', metricAmount: 15, metricUnit: 'g', usAmount: 1, usUnit: 'tbsp'),
       Ingredient(name: 'Mini Dark Chocolate Chips', metricAmount: 30, metricUnit: 'g', usAmount: 2, usUnit: 'tbsp'),
     ],
-    equipment: ['Mixing Bowl', 'Wooden Spoon', 'Parchment Lined Plate'],
     steps: [
       'Combine rolled oats, chia seeds, and chocolate chips in a mixing bowl.',
       'Add creamy peanut butter and honey; stir well until thick, uniform dough forms.',
@@ -493,7 +467,7 @@ const List<Recipe> dummyRecipes = [
       fiber: 3.8,
       sodium: 75.0,
     ),
-    isFavorite: true,
+    isFavorite: false,
   ),
   Recipe(
     id: 'cheesy-garlic-toast',
@@ -503,7 +477,6 @@ const List<Recipe> dummyRecipes = [
     difficulty: RecipeDifficulty.easy,
     imageUrl: 'https://images.unsplash.com/photo-1619895092538-128341789043?auto=format&fit=crop&w=900&q=80',
     videoUrl: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerEscapes.mp4',
-    tags: ['Gooey Cheese', 'Garlic Butter', 'Crispy', 'Comfort Snack'],
     ingredients: [
       Ingredient(name: 'Artisan Sourdough Slices', metricAmount: 120, metricUnit: 'g', usAmount: 2, usUnit: 'slices'),
       Ingredient(name: 'Salted Butter (Softened)', metricAmount: 30, metricUnit: 'g', usAmount: 2, usUnit: 'tbsp'),
@@ -512,7 +485,6 @@ const List<Recipe> dummyRecipes = [
       Ingredient(name: 'Fresh Parsley (Chopped)', metricAmount: 5, metricUnit: 'g', usAmount: 1, usUnit: 'tbsp'),
       Ingredient(name: 'Dried Oregano', metricAmount: 1, metricUnit: 'g', usAmount: 0.25, usUnit: 'tsp'),
     ],
-    equipment: ['Skillet or Toaster Oven', 'Butter Knife', 'Small Bowl'],
     steps: [
       'Mash softened butter with minced garlic, parsley, and oregano into a spread.',
       'Slather the garlic butter generously over both slices of sourdough.',
@@ -540,7 +512,6 @@ const List<Recipe> dummyRecipes = [
     difficulty: RecipeDifficulty.easy,
     imageUrl: 'https://images.unsplash.com/photo-1488477181946-6428a0291777?auto=format&fit=crop&w=900&q=80',
     videoUrl: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerFun.mp4',
-    tags: ['Probiotic', 'Fresh Berries', 'Crunchy Granola', 'Healthy Breakfast'],
     ingredients: [
       Ingredient(name: 'Greek Yogurt (Vanilla)', metricAmount: 180, metricUnit: 'g', usAmount: 0.75, usUnit: 'cup'),
       Ingredient(name: 'Granola with Roasted Almonds', metricAmount: 40, metricUnit: 'g', usAmount: 0.33, usUnit: 'cup'),
@@ -548,7 +519,6 @@ const List<Recipe> dummyRecipes = [
       Ingredient(name: 'Raw Honey or Maple Syrup', metricAmount: 15, metricUnit: 'ml', usAmount: 1, usUnit: 'tbsp'),
       Ingredient(name: 'Fresh Mint Leaves', metricAmount: 2, metricUnit: 'g', usAmount: 2, usUnit: 'leaves'),
     ],
-    equipment: ['Glass Tumbler or Jar', 'Spoon'],
     steps: [
       'Spoon a thick layer of cool Greek yogurt into the bottom of a clear glass.',
       'Sprinkle half the crunchy granola and half the sliced berries on top.',
@@ -566,7 +536,7 @@ const List<Recipe> dummyRecipes = [
       fiber: 4.2,
       sodium: 65.0,
     ),
-    isFavorite: true,
+    isFavorite: false,
   ),
   Recipe(
     id: 'egg-fried-rice',
@@ -576,7 +546,6 @@ const List<Recipe> dummyRecipes = [
     difficulty: RecipeDifficulty.easy,
     imageUrl: 'https://images.unsplash.com/photo-1603133872878-684f208fb84b?auto=format&fit=crop&w=900&q=80',
     videoUrl: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerJoyBlazes.mp4',
-    tags: ['Wok Hei', 'One-Pan', 'Savory Comfort', 'Quick Dinner'],
     ingredients: [
       Ingredient(name: 'Cold Cooked Jasmine Rice', metricAmount: 200, metricUnit: 'g', usAmount: 1.5, usUnit: 'cups'),
       Ingredient(name: 'Large Eggs (Beaten)', metricAmount: 100, metricUnit: 'g', usAmount: 2, usUnit: 'whole'),
@@ -586,7 +555,6 @@ const List<Recipe> dummyRecipes = [
       Ingredient(name: 'Frozen Peas & Carrots', metricAmount: 50, metricUnit: 'g', usAmount: 0.33, usUnit: 'cup'),
       Ingredient(name: 'Garlic Clove (Minced)', metricAmount: 4, metricUnit: 'g', usAmount: 1, usUnit: 'clove'),
     ],
-    equipment: ['Wok or Skillet', 'Wooden Spatula', 'Small Bowl'],
     steps: [
       'Heat half the sesame oil in a smoking hot wok and pour beaten eggs, scrambling softly for 40 seconds; remove.',
       'Add remaining oil, minced garlic, and white parts of green onions, sizzling for 20 seconds.',

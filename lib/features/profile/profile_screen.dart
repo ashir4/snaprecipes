@@ -9,10 +9,13 @@ import '../../core/constants/app_constants.dart';
 import '../../core/constants/app_links.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_typography.dart';
+import '../../core/utils/responsive.dart';
+import '../../core/widgets/app_bottom_nav.dart';
+import '../../core/widgets/app_snackbar.dart';
 import '../../core/utils/avatars.dart';
 import '../../core/widgets/settings_group.dart';
 import '../../core/widgets/user_avatar.dart';
-import '../../data/category_repository.dart';
+import '../../data/network_provider.dart';
 import '../../data/recipes_provider.dart';
 import '../../data/user_profile_repository.dart';
 import '../../models/user_profile.dart';
@@ -78,12 +81,7 @@ class _SignedOutProfileState extends ConsumerState<_SignedOutProfile> {
   }
 
   void _showComingSoon() {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: const Text('Coming soon!'),
-      backgroundColor: AppColors.sagePrimary,
-      behavior: SnackBarBehavior.floating,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-    ));
+    showAppSnackBar(context, 'Coming soon!', type: AppSnackBarType.info);
   }
 
   Future<void> _openPrivacyPolicy() => _LinkHelper.openUrl(
@@ -92,12 +90,7 @@ class _SignedOutProfileState extends ConsumerState<_SignedOutProfile> {
       );
 
   void _showError(String msg) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text(msg),
-      backgroundColor: Colors.red.shade700,
-      behavior: SnackBarBehavior.floating,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-    ));
+    showAppSnackBar(context, msg, type: AppSnackBarType.error);
   }
 
   @override
@@ -118,24 +111,31 @@ class _SignedOutProfileState extends ConsumerState<_SignedOutProfile> {
         elevation: 0,
       ),
       body: SafeArea(
+        bottom: false,
         child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppConstants.screenPadding,
-            vertical: 8,
+          padding: EdgeInsets.fromLTRB(
+            AppConstants.screenPadding,
+            8,
+            AppConstants.screenPadding,
+            getBottomNavContentPadding(context),
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // ── Feature / sign-in card ──────────────────────────────────
+          child: ResponsiveContent(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // ── Feature / sign-in card ──────────────────────────────────
               _FeatureCard(),
               const SizedBox(height: 20),
               _GoogleButton(isLoading: _isSigningIn, onTap: _handleGoogleSignIn),
               const SizedBox(height: 10),
-              _SageButton(label: 'Sign in with email', onTap: _showComingSoon),
+              _SageButton(
+                label: 'Sign in with email',
+                onTap: () => context.push('/auth/email-sign-in'),
+              ),
               const SizedBox(height: 16),
               Center(
                 child: GestureDetector(
-                  onTap: _showComingSoon,
+                  onTap: () => context.push('/auth/email-sign-up'),
                   child: Text(
                     'Create an account',
                     style: AppTypography.bodyMedium.copyWith(
@@ -173,6 +173,7 @@ class _SignedOutProfileState extends ConsumerState<_SignedOutProfile> {
               const Center(child: _VersionLabel()),
               const SizedBox(height: 24),
             ],
+          ),
           ),
         ),
       ),
@@ -213,13 +214,87 @@ class _SignedInProfileState extends ConsumerState<_SignedInProfile> {
     }
   }
 
+  Future<String?> _showPasswordReauthDialog() async {
+    final ctrl = TextEditingController();
+    bool obscure = true;
+
+    return showDialog<String>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (context, setDialogState) {
+          return AlertDialog(
+            backgroundColor: AppColors.surfaceWhite,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppConstants.cardRadius),
+            ),
+            title: Text('Confirm Password', style: AppTypography.titleMedium),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Please enter your password to verify account deletion.',
+                  style: AppTypography.bodyMedium,
+                ),
+                const SizedBox(height: 14),
+                TextField(
+                  controller: ctrl,
+                  obscureText: obscure,
+                  autofocus: true,
+                  style: AppTypography.bodyMedium,
+                  decoration: InputDecoration(
+                    labelText: 'Password',
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    suffixIcon: IconButton(
+                      icon: Icon(
+                        obscure
+                            ? Icons.visibility_outlined
+                            : Icons.visibility_off_outlined,
+                        color: AppColors.textMuted,
+                      ),
+                      onPressed: () => setDialogState(() => obscure = !obscure),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop(null),
+                child: Text('Cancel',
+                    style: AppTypography.labelLarge
+                        .copyWith(color: AppColors.textSecondary)),
+              ),
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.red,
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+                onPressed: () {
+                  final pwd = ctrl.text.trim();
+                  if (pwd.isNotEmpty) {
+                    Navigator.of(ctx).pop(pwd);
+                  }
+                },
+                child: const Text('Verify & Delete'),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
   // ── Delete account ───────────────────────────────────────────────────────
   Future<void> _confirmDeleteAccount() async {
     final confirmed = await _confirmDialog(
       title: 'Delete account?',
-      content:
-          'All your data will be permanently deleted. '
-          'You will be asked to sign in again to confirm.',
+      content: 'All your data will be permanently deleted.',
       confirmLabel: 'Delete',
       isDestructive: true,
     );
@@ -229,13 +304,21 @@ class _SignedInProfileState extends ConsumerState<_SignedInProfile> {
       await ref.read(authServiceProvider).deleteAccount();
     } on AuthException catch (e) {
       if (!mounted) return;
-      final isReloginIssue =
-          e.code == 'requires-recent-login' || e.code == 'cancelled';
-      _showError(
-        isReloginIssue
-            ? "Please sign in again to verify it's you, then try deleting your account."
-            : e.message,
-      );
+      if (e.code == 'requires-recent-login' &&
+          widget.user.providerData.any((p) => p.providerId == 'password')) {
+        final pwd = await _showPasswordReauthDialog();
+        if (pwd != null && mounted) {
+          try {
+            await ref.read(authServiceProvider).reauthenticateWithEmail(pwd);
+            await ref.read(authServiceProvider).deleteAccount();
+            return;
+          } on AuthException catch (reAuthErr) {
+            if (mounted) _showError(reAuthErr.message);
+            return;
+          }
+        }
+      }
+      _showError(e.message);
     } finally {
       if (mounted) setState(() => _isDeletingAccount = false);
     }
@@ -276,12 +359,7 @@ class _SignedInProfileState extends ConsumerState<_SignedInProfile> {
       );
 
   void _showError(String msg) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text(msg),
-      backgroundColor: Colors.red.shade700,
-      behavior: SnackBarBehavior.floating,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-    ));
+    showAppSnackBar(context, msg, type: AppSnackBarType.error);
   }
 
   void _openEditProfileSheet(UserProfile? profile) {
@@ -291,32 +369,6 @@ class _SignedInProfileState extends ConsumerState<_SignedInProfile> {
       backgroundColor: Colors.transparent,
       builder: (ctx) => _EditProfileSheet(user: widget.user, profile: profile),
     );
-  }
-
-  // ── Seed default categories ───────────────────────────────────────────────
-  Future<void> _seedCategories(BuildContext ctx, WidgetRef ref) async {
-    try {
-      await ref.read(categoryRepositoryProvider).seedDefaultCategories();
-      if (ctx.mounted) {
-        ScaffoldMessenger.of(ctx).showSnackBar(SnackBar(
-          content: const Text('Default categories created ✓'),
-          backgroundColor: AppColors.sagePrimary,
-          behavior: SnackBarBehavior.floating,
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        ));
-      }
-    } catch (e) {
-      if (ctx.mounted) {
-        ScaffoldMessenger.of(ctx).showSnackBar(SnackBar(
-          content: Text('Failed: $e'),
-          backgroundColor: Colors.red.shade700,
-          behavior: SnackBarBehavior.floating,
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        ));
-      }
-    }
   }
 
   // ── Build ─────────────────────────────────────────────────────────────────
@@ -347,15 +399,19 @@ class _SignedInProfileState extends ConsumerState<_SignedInProfile> {
         elevation: 0,
       ),
       body: SafeArea(
+        bottom: false,
         child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppConstants.screenPadding,
-            vertical: 8,
+          padding: EdgeInsets.fromLTRB(
+            AppConstants.screenPadding,
+            8,
+            AppConstants.screenPadding,
+            getBottomNavContentPadding(context),
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // ── Account card ──────────────────────────────────────────
+          child: ResponsiveContent(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // ── Account card ──────────────────────────────────────────
               _AccountCard(
                 user: user,
                 profile: profile,
@@ -421,14 +477,52 @@ class _SignedInProfileState extends ConsumerState<_SignedInProfile> {
                       iconColor: AppColors.sagePrimary,
                       title: 'Add new recipe',
                       isFirst: true,
-                      onTap: () => context.push('/admin/add-recipe'),
+                      onTap: () {
+                        if (!isDeviceOnline(ref)) {
+                          showAppSnackBar(context, 'Connect to the internet to do this', type: AppSnackBarType.info);
+                          return;
+                        }
+                        context.push('/admin/add-recipe');
+                      },
                     ),
                     SettingsRow(
-                      icon: Icons.category_outlined,
-                      iconColor: const Color(0xFF8B7355),
-                      title: 'Create default categories',
+                      icon: Icons.edit_note_rounded,
+                      iconColor: AppColors.sagePrimary,
+                      title: 'Manage categories',
+                      onTap: () {
+                        if (!isDeviceOnline(ref)) {
+                          showAppSnackBar(context, 'Connect to the internet to do this', type: AppSnackBarType.info);
+                          return;
+                        }
+                        context.push('/admin/categories');
+                      },
+                    ),
+                    SettingsRow(
+                      icon: Icons.cleaning_services_rounded,
+                      iconColor: AppColors.sagePrimary,
+                      title: 'Clear image cache',
                       isLast: true,
-                      onTap: () => _seedCategories(context, ref),
+                      onTap: () async {
+                        try {
+                          PaintingBinding.instance.imageCache.clear();
+                          PaintingBinding.instance.imageCache.clearLiveImages();
+                          if (context.mounted) {
+                            showAppSnackBar(
+                              context,
+                              'Image cache cleared ✓',
+                              type: AppSnackBarType.info,
+                            );
+                          }
+                        } catch (e) {
+                          if (context.mounted) {
+                            showAppSnackBar(
+                              context,
+                              'Failed to clear cache: $e',
+                              type: AppSnackBarType.error,
+                            );
+                          }
+                        }
+                      },
                     ),
                   ],
                 ),
@@ -437,8 +531,8 @@ class _SignedInProfileState extends ConsumerState<_SignedInProfile> {
 
               // ── Version ───────────────────────────────────────────────
               const Center(child: _VersionLabel()),
-              const SizedBox(height: 24),
             ],
+          ),
           ),
         ),
       ),
@@ -720,12 +814,7 @@ class _LinkHelper {
   }
 
   static void _snack(BuildContext context, String msg) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text(msg),
-      backgroundColor: AppColors.sagePrimary,
-      behavior: SnackBarBehavior.floating,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-    ));
+    showAppSnackBar(context, msg, type: AppSnackBarType.info);
   }
 }
 
@@ -1038,7 +1127,12 @@ class _FeatureRow extends StatelessWidget {
       children: [
         Icon(icon, color: AppColors.sagePrimary, size: 20),
         const SizedBox(width: 10),
-        Text(label, style: AppTypography.bodyMedium),
+        Expanded(
+          child: Text(
+            label,
+            style: AppTypography.bodyMedium,
+          ),
+        ),
       ],
     );
   }
@@ -1054,7 +1148,8 @@ class _GoogleButton extends StatelessWidget {
     return GestureDetector(
       onTap: isLoading ? null : onTap,
       child: Container(
-        height: 52,
+        constraints: const BoxConstraints(minHeight: 52),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         decoration: BoxDecoration(
           color: AppColors.surfaceWhite,
           borderRadius: BorderRadius.circular(AppConstants.cardRadius),
@@ -1089,7 +1184,14 @@ class _GoogleButton extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 10),
-              Text('Continue with Google', style: AppTypography.labelLarge),
+              Flexible(
+                child: Text(
+                  'Continue with Google',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTypography.labelLarge,
+                ),
+              ),
             ],
           ],
         ),
@@ -1108,7 +1210,8 @@ class _SageButton extends StatelessWidget {
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        height: 52,
+        constraints: const BoxConstraints(minHeight: 52),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         alignment: Alignment.center,
         decoration: BoxDecoration(
           color: onTap == null ? AppColors.sageLight : AppColors.sagePrimary,
@@ -1116,6 +1219,9 @@ class _SageButton extends StatelessWidget {
         ),
         child: Text(
           label,
+          textAlign: TextAlign.center,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
           style: AppTypography.labelLarge.copyWith(color: AppColors.surfaceWhite),
         ),
       ),
@@ -1195,7 +1301,10 @@ class _EditProfileSheetState extends ConsumerState<_EditProfileSheet> {
           borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
         ),
         padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
-        child: Column(
+        child: SafeArea(
+          top: false,
+          child: SingleChildScrollView(
+            child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -1301,6 +1410,8 @@ class _EditProfileSheetState extends ConsumerState<_EditProfileSheet> {
                   : const Text('Save'),
             ),
           ],
+        ),
+          ),
         ),
       ),
     );

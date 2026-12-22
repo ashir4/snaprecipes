@@ -2,26 +2,31 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:share_plus/share_plus.dart';
-import 'package:url_launcher/url_launcher.dart';
 
-import '../../core/constants/app_constants.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_typography.dart';
+import '../../core/utils/responsive.dart';
+import '../../core/widgets/app_snackbar.dart';
 import '../../data/category_repository.dart';
+import '../../data/network_provider.dart';
+import '../../data/recipe_repository.dart';
 import '../../data/recipes_provider.dart';
+import '../../data/review_repository.dart';
 import '../../models/recipe.dart';
+import '../auth/admin_provider.dart';
+import '../auth/auth_service.dart';
+import '../home/recipe_of_the_day_provider.dart';
 import '../preferences/default_units_provider.dart';
 import 'widgets/ingredients_section.dart';
 import 'widgets/note_section.dart';
 import 'widgets/nutrition_card.dart';
+import 'widgets/review_sheet.dart';
 import 'widgets/reviews_section.dart';
-import 'widgets/save_to_cookbook_bottom_sheet.dart';
 import 'widgets/steps_section.dart';
 import 'widgets/video_section.dart';
 
 /// Full interactive Recipe Detail Screen.
-/// Layout: video → name → tags → meta → ingredient chips (at-a-glance)
-/// → equipment chips → divider → full scalable ingredient list →
+/// Layout: video → name → meta → full scalable ingredient list →
 /// nutrition → steps → notes → reviews → share buttons.
 class RecipeDetailScreen extends ConsumerStatefulWidget {
   final String? recipeId;
@@ -48,6 +53,9 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         setState(() => _isUS = ref.read(defaultUnitsProvider));
+        if (widget.recipeId != null && widget.recipeId!.isNotEmpty) {
+          ref.read(seenRecipeIdsProvider.notifier).markSeen(widget.recipeId!);
+        }
       }
     });
   }
@@ -87,22 +95,6 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
     SharePlus.instance.share(ShareParams(text: buffer.toString(), subject: recipe.name));
   }
 
-  Future<void> _openFacebook() async {
-    final uri = Uri.parse(AppConstants.facebookPageUrl);
-    try {
-      final launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
-      if (!launched && mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(const SnackBar(content: Text('Could not open Facebook link.')));
-      }
-    } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(const SnackBar(content: Text('Could not open Facebook link.')));
-      }
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final recipesAsync = ref.watch(recipesProvider);
@@ -134,8 +126,9 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
       );
     }
 
-    final isFavorite =
-        ref.watch(favoriteRecipeIdsProvider.select((set) => set.contains(recipe.id)));
+    final isSaved = ref.watch(isRecipeSavedProvider(recipe.id));
+    final isAdmin = ref.watch(isAdminProvider);
+    final myReview = ref.watch(myReviewProvider(recipe.id));
     final categoryModel = ref.watch(categoryByIdProvider(recipe.category));
     final categoryLabel = '${categoryModel.emoji} ${categoryModel.name}';
     final currentServings =
@@ -143,74 +136,203 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
     final scaledNutrition =
         recipe.nutrition.scale(servings: currentServings, baseServings: recipe.servings);
 
+    final todayStr = ref.watch(recipeDayKeyProvider);
+    final isFeaturedToday = recipe.featuredDate?.trim() == todayStr;
+
     return Scaffold(
       backgroundColor: AppColors.creamBackground,
-      body: SingleChildScrollView(
-        physics: const BouncingScrollPhysics(),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
+      body: SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          physics: const BouncingScrollPhysics(),
+          child: ResponsiveContent(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
             // ── 1. Video / poster with floating buttons ───────────────────
             VideoSection(
               recipe: recipe,
               onBackTap: () => context.pop(),
-              isFavorite: isFavorite,
-              onFavoriteTap: () =>
-                  ref.read(favoriteRecipeIdsProvider.notifier).toggleFavorite(recipe.id),
-              onSaveToCookbookTap: () => showModalBottomSheet(
-                context: context,
-                isScrollControlled: true,
-                backgroundColor: Colors.transparent,
-                builder: (_) => SaveToCookbookBottomSheet(recipeId: recipe.id),
-              ),
+              isFeaturedToday: isFeaturedToday,
+              onFeaturedTap: isAdmin
+                  ? () async {
+                      if (isFeaturedToday) {
+                        final confirm = await showDialog<bool>(
+                          context: context,
+                          builder: (ctx) => AlertDialog(
+                            backgroundColor: AppColors.surfaceWhite,
+                            shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(20)),
+                            title: Text('Remove Recipe of the Day?',
+                                style: AppTypography.titleMedium),
+                            content: Text(
+                              'Remove "${recipe.name}" from today\'s featured Recipe of the Day?',
+                              style: AppTypography.bodyMedium,
+                            ),
+                            actions: [
+                              TextButton(
+                                onPressed: () => Navigator.pop(ctx, false),
+                                child: const Text('Cancel',
+                                    style: TextStyle(color: AppColors.textSecondary)),
+                              ),
+                              ElevatedButton(
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: AppColors.sagePrimary,
+                                  foregroundColor: Colors.white,
+                                ),
+                                onPressed: () => Navigator.pop(ctx, true),
+                                child: const Text('Remove'),
+                              ),
+                            ],
+                          ),
+                        );
+                        if (confirm == true && context.mounted) {
+                          await ref.read(recipeRepositoryProvider).clearFeaturedDate(recipe.id);
+                          if (context.mounted) {
+                            showAppSnackBar(context, 'Removed from Recipe of the Day', type: AppSnackBarType.info);
+                          }
+                        }
+                      } else {
+                        final existing = await ref.read(recipeRepositoryProvider).getRecipeByFeaturedDate(todayStr, excludeRecipeId: recipe.id);
+                        if (existing != null && context.mounted) {
+                          final replaceConfirmed = await showDialog<bool>(
+                            context: context,
+                            builder: (ctx) => AlertDialog(
+                              backgroundColor: AppColors.surfaceWhite,
+                              shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(20)),
+                              title: Text('Replace Recipe of the Day?',
+                                  style: AppTypography.titleMedium),
+                              content: Text(
+                                'Recipe "${existing.name}" is already today\'s Recipe of the Day. Do you want to replace it with "${recipe.name}"?',
+                                style: AppTypography.bodyMedium,
+                              ),
+                              actions: [
+                                TextButton(
+                                  onPressed: () => Navigator.pop(ctx, false),
+                                  child: const Text('Cancel',
+                                      style: TextStyle(color: AppColors.textSecondary)),
+                                ),
+                                ElevatedButton(
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: AppColors.sagePrimary,
+                                    foregroundColor: Colors.white,
+                                  ),
+                                  onPressed: () => Navigator.pop(ctx, true),
+                                  child: const Text('Replace'),
+                                ),
+                              ],
+                            ),
+                          );
+                          if (replaceConfirmed != true || !context.mounted) return;
+                          await ref.read(recipeRepositoryProvider).clearFeaturedDate(existing.id);
+                        }
+                        if (context.mounted) {
+                          await ref.read(recipeRepositoryProvider).setFeaturedDate(recipe.id, todayStr);
+                          if (context.mounted) {
+                            showAppSnackBar(context, 'Set as Recipe of the Day ✓', type: AppSnackBarType.success);
+                          }
+                        }
+                      }
+                    }
+                  : null,
+              onEditTap: isAdmin
+                  ? () => context.push('/admin/edit-recipe/${recipe.id}')
+                  : null,
+              onDeleteTap: isAdmin
+                  ? () async {
+                      final confirmed = await showDialog<bool>(
+                        context: context,
+                        builder: (ctx) => AlertDialog(
+                          backgroundColor: AppColors.surfaceWhite,
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(20)),
+                          title: Text('Delete "${recipe.name}"?',
+                              style: AppTypography.titleMedium),
+                          content: Text(
+                            'This recipe will be permanently deleted.',
+                            style: AppTypography.bodyMedium,
+                          ),
+                          actions: [
+                            TextButton(
+                              onPressed: () => Navigator.pop(ctx, false),
+                              child: const Text('Cancel',
+                                  style: TextStyle(color: AppColors.textSecondary)),
+                            ),
+                            TextButton(
+                              onPressed: () => Navigator.pop(ctx, true),
+                              child: const Text('Delete',
+                                  style: TextStyle(color: Colors.red)),
+                            ),
+                          ],
+                        ),
+                      );
+                      if (confirmed == true && context.mounted) {
+                        await ref.read(recipeRepositoryProvider).deleteRecipe(recipe.id);
+                        if (context.mounted) {
+                          context.pop();
+                          showAppSnackBar(
+                            context,
+                            'Recipe deleted successfully',
+                            type: AppSnackBarType.info,
+                          );
+                        }
+                      }
+                    }
+                  : null,
             ),
 
-            // ── 2. Name + tags + meta ─────────────────────────────────────
+            // ── 2. Name + meta ────────────────────────────────────────────
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Recipe name
-                  Text(
-                    recipe.name,
-                    style: AppTypography.displayMedium.copyWith(
-                      fontWeight: FontWeight.w800,
-                      fontSize: 24,
-                      height: 1.25,
-                      color: AppColors.darkForestGreen,
-                    ),
+                  // Recipe name + Red Heart (Save to Cookbook)
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          recipe.name,
+                          style: AppTypography.displayMedium.copyWith(
+                            fontWeight: FontWeight.w800,
+                            fontSize: 24,
+                            height: 1.25,
+                            color: AppColors.darkForestGreen,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Container(
+                        decoration: BoxDecoration(
+                          color: AppColors.surfaceWhite,
+                          shape: BoxShape.circle,
+                          boxShadow: [
+                            BoxShadow(
+                              color: AppColors.darkForestGreen.withAlpha(12),
+                              blurRadius: 10,
+                              offset: const Offset(0, 3),
+                            ),
+                          ],
+                        ),
+                        child: IconButton(
+                          padding: const EdgeInsets.all(8),
+                          constraints: const BoxConstraints(),
+                          icon: Icon(
+                            isSaved
+                                ? Icons.favorite_rounded
+                                : Icons.favorite_border_rounded,
+                            color: isSaved ? AppColors.favoriteRed : AppColors.textMuted,
+                            size: 24,
+                          ),
+                          onPressed: () => handleHeartTap(context, ref, recipe.id),
+                        ),
+                      ),
+                    ],
                   ),
 
                   const SizedBox(height: 10),
-
-                  // Tag pills (white background, border)
-                  if (recipe.tags.isNotEmpty) ...[
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 6,
-                      children: recipe.tags.map((tag) {
-                        return Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 12, vertical: 5),
-                          decoration: BoxDecoration(
-                            color: AppColors.surfaceWhite,
-                            borderRadius: BorderRadius.circular(20),
-                            border: Border.all(color: AppColors.borderLight),
-                          ),
-                          child: Text(
-                            tag,
-                            style: AppTypography.labelSmall.copyWith(
-                              color: AppColors.textSecondary,
-                              fontWeight: FontWeight.w600,
-                              fontSize: 12,
-                            ),
-                          ),
-                        );
-                      }).toList(),
-                    ),
-                    const SizedBox(height: 12),
-                  ],
 
                   // Meta row: white card — category | prep time | difficulty
                   Container(
@@ -251,24 +373,7 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
               ),
             ),
 
-            // ── 3. Equipment chips (at-a-glance) ─────────────────────────
-            if (recipe.equipment.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 0, 20, 0),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _SectionLabel('EQUIPMENT'),
-                    const SizedBox(height: 10),
-                    _EquipmentChipRow(equipment: recipe.equipment),
-                    const SizedBox(height: 24),
-                    Divider(height: 1, color: AppColors.borderLight.withAlpha(200)),
-                    const SizedBox(height: 24),
-                  ],
-                ),
-              ),
-
-            // ── 4. Full scalable ingredient list (stepper + amounts) ──────
+            // ── 3. Full scalable ingredient list (stepper + amounts) ──────
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 20),
               child: Column(
@@ -316,7 +421,7 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
                   ReviewsSection(recipeId: recipe.id),
                   const SizedBox(height: 28),
 
-                  // ── 9. Share + Watch on FB ──────────────────────────────
+                  // ── 9. Share + Write a Review ──────────────────────────────
                   Row(
                     children: [
                       Expanded(
@@ -324,11 +429,15 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
                           onPressed: () => _shareRecipe(recipe, categoryLabel),
                           icon: const Icon(Icons.share_rounded,
                               size: 18, color: Colors.white),
-                          label: const Text('Share Recipe'),
+                          label: const Text(
+                            'Share Recipe',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
                           style: ElevatedButton.styleFrom(
                             backgroundColor: AppColors.sagePrimary,
                             foregroundColor: Colors.white,
-                            padding: const EdgeInsets.symmetric(vertical: 14),
+                            padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 10),
                             shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(16)),
                           ),
@@ -337,15 +446,44 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
                       const SizedBox(width: 12),
                       Expanded(
                         child: OutlinedButton.icon(
-                          onPressed: _openFacebook,
-                          icon: const Icon(Icons.video_library_rounded,
-                              size: 18, color: AppColors.sagePrimary),
-                          label: const Text('Watch on FB',
-                              style: TextStyle(fontWeight: FontWeight.w700)),
+                          onPressed: () {
+                            if (!isDeviceOnline(ref)) {
+                              showAppSnackBar(context, 'Connect to the internet to do this', type: AppSnackBarType.info);
+                              return;
+                            }
+                            final user = ref.read(authStateProvider).value;
+                            if (user == null) {
+                              context.push('/auth/email-sign-in');
+                              return;
+                            }
+                            showModalBottomSheet(
+                              context: context,
+                              isScrollControlled: true,
+                              backgroundColor: Colors.transparent,
+                              builder: (_) => ReviewSheet(
+                                recipeId: recipe.id,
+                                existing: myReview,
+                              ),
+                            );
+                          },
+                          icon: Icon(
+                            myReview == null
+                                ? Icons.rate_review_outlined
+                                : Icons.edit_rounded,
+                            size: 18,
+                            color: AppColors.sagePrimary,
+                          ),
+                          label: Text(
+                            myReview == null ? 'Write a Review' : 'Edit Your Review',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontWeight: FontWeight.w700),
+                          ),
                           style: OutlinedButton.styleFrom(
+                            foregroundColor: AppColors.sagePrimary,
                             side: const BorderSide(
                                 color: AppColors.sagePrimary, width: 1.5),
-                            padding: const EdgeInsets.symmetric(vertical: 14),
+                            padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 10),
                             shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(16)),
                           ),
@@ -359,6 +497,8 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
               ),
             ),
           ],
+        ),
+        ),
         ),
       ),
     );
@@ -395,80 +535,5 @@ class _MetaBadge extends StatelessWidget {
         ),
       ],
     );
-  }
-}
-
-// ── Section label ─────────────────────────────────────────────────────────────
-
-class _SectionLabel extends StatelessWidget {
-  final String text;
-  const _SectionLabel(this.text);
-
-  @override
-  Widget build(BuildContext context) {
-    return Text(
-      text,
-      style: AppTypography.labelSmall.copyWith(
-        color: AppColors.textMuted,
-        letterSpacing: 1.4,
-        fontWeight: FontWeight.w700,
-        fontSize: 11,
-      ),
-    );
-  }
-}
-
-// ── Equipment chip row (at-a-glance, white bg) ────────────────────────────────
-
-class _EquipmentChipRow extends StatelessWidget {
-  final List<String> equipment;
-  const _EquipmentChipRow({required this.equipment});
-
-  @override
-  Widget build(BuildContext context) {
-    return Wrap(
-      spacing: 8,
-      runSpacing: 8,
-      children: equipment.map((item) {
-        final emoji = _emojiForEquipment(item);
-        return Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          decoration: BoxDecoration(
-            color: AppColors.surfaceWhite,
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: AppColors.borderLight),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(emoji, style: const TextStyle(fontSize: 15)),
-              const SizedBox(width: 6),
-              Text(
-                item,
-                style: AppTypography.labelMedium.copyWith(
-                  color: AppColors.darkForestGreen,
-                  fontWeight: FontWeight.w600,
-                  fontSize: 13,
-                ),
-              ),
-            ],
-          ),
-        );
-      }).toList(),
-    );
-  }
-
-  String _emojiForEquipment(String item) {
-    const map = <String, String>{
-      'blender': '🥤', 'jar': '🥤', 'mixer': '🍳', 'oven': '🫕',
-      'pan': '🍳', 'pot': '🫕', 'knife': '🔪', 'bowl': '🥣',
-      'whisk': '🥄', 'spatula': '🥄', 'grater': '🧀', 'peeler': '🥄',
-      'glass': '🥛', 'cup': '☕', 'spoon': '🥄', 'fork': '🍴',
-    };
-    final lower = item.toLowerCase().trim();
-    for (final entry in map.entries) {
-      if (lower.contains(entry.key)) return entry.value;
-    }
-    return '🍴';
   }
 }

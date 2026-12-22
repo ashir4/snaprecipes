@@ -1,17 +1,23 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_typography.dart';
+import '../../core/utils/responsive.dart';
+import '../../core/widgets/app_bottom_nav.dart';
 import '../../core/widgets/app_network_image.dart';
+import '../../core/widgets/app_snackbar.dart';
 import '../../core/widgets/cookbook_card.dart';
 import '../../core/widgets/empty_state.dart';
+import '../../core/widgets/new_badge.dart';
 import '../../core/widgets/recipe_tile.dart';
 import '../../core/widgets/sort_bottom_sheet.dart';
 import '../../core/widgets/tag_chip.dart';
 import '../../data/category_repository.dart';
 import '../../data/recipes_provider.dart';
+import '../../models/cookbook.dart';
 import '../../models/recipe.dart';
 
 /// The Saved tab screen with Cookbooks and All Recipes sub-views.
@@ -90,6 +96,126 @@ class _SavedScreenState extends ConsumerState<SavedScreen> {
     );
   }
 
+  void _showRenameCookbookDialog(Cookbook cookbook) {
+    final controller = TextEditingController(text: cookbook.name);
+    String? errorMessage;
+
+    showDialog(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) {
+          return AlertDialog(
+            backgroundColor: AppColors.creamBackground,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+            title: Text('Rename Cookbook', style: AppTypography.titleLarge),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                TextField(
+                  controller: controller,
+                  autofocus: true,
+                  style: AppTypography.bodyMedium.copyWith(color: AppColors.textPrimary),
+                  decoration: InputDecoration(
+                    hintText: 'Cookbook name',
+                    errorText: errorMessage,
+                  ),
+                ),
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext),
+                child: Text('Cancel', style: AppTypography.labelMedium.copyWith(color: AppColors.textMuted)),
+              ),
+              ElevatedButton(
+                onPressed: () {
+                  final newName = controller.text.trim();
+                  if (newName.isEmpty) {
+                    setDialogState(() => errorMessage = 'Name cannot be empty');
+                    return;
+                  }
+                  ref.read(cookbooksProvider.notifier).renameCookbook(cookbook.id, newName);
+                  Navigator.pop(dialogContext);
+                  showAppSnackBar(
+                    context,
+                    'Cookbook renamed',
+                    type: AppSnackBarType.info,
+                  );
+                },
+                child: const Text('Save'),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  void _showCookbookOptionsSheet(Cookbook cookbook) {
+    if (cookbook.isDefault) return;
+
+    HapticFeedback.selectionClick();
+
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (sheetContext) {
+        return Container(
+          padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 16),
+          decoration: const BoxDecoration(
+            color: AppColors.creamBackground,
+            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+          ),
+          child: SafeArea(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 36,
+                  height: 4,
+                  margin: const EdgeInsets.only(bottom: 16),
+                  decoration: BoxDecoration(
+                    color: AppColors.textMuted.withAlpha(80),
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+                Text(
+                  cookbook.name,
+                  style: AppTypography.titleSmall.copyWith(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 16,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                const SizedBox(height: 16),
+                ListTile(
+                  leading: const Icon(Icons.edit_outlined, color: AppColors.sagePrimary),
+                  title: Text('Rename', style: AppTypography.labelLarge),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                  onTap: () {
+                    Navigator.pop(sheetContext);
+                    _showRenameCookbookDialog(cookbook);
+                  },
+                ),
+                ListTile(
+                  leading: Icon(Icons.delete_outline_rounded, color: Colors.red.shade400),
+                  title: Text('Delete', style: AppTypography.labelLarge.copyWith(color: Colors.red.shade600)),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                  onTap: () {
+                    Navigator.pop(sheetContext);
+                    _confirmDeleteCookbook(context, ref, cookbook);
+                  },
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   void _openSortBottomSheet() {
     showModalBottomSheet(
       context: context,
@@ -108,7 +234,7 @@ class _SavedScreenState extends ConsumerState<SavedScreen> {
   List<Recipe> _filterAndSortRecipes(List<Recipe> recipes) {
     var result = recipes;
 
-    // Filter by search query (name or ingredients or category id)
+    // Filter by search query
     if (_searchQuery.isNotEmpty) {
       final query = _searchQuery.toLowerCase();
       result = result.where((r) {
@@ -128,7 +254,6 @@ class _SavedScreenState extends ConsumerState<SavedScreen> {
         result.sort((a, b) => a.prepTimeMinutes.compareTo(b.prepTimeMinutes));
         break;
       case SavedSortOption.newest:
-        // Retain original insertion order (or reversed)
         result = result.reversed.toList();
         break;
     }
@@ -140,7 +265,6 @@ class _SavedScreenState extends ConsumerState<SavedScreen> {
   Widget build(BuildContext context) {
     final cookbooks = ref.watch(cookbooksProvider);
     final allSavedRecipes = ref.watch(allSavedRecipesProvider);
-    // Resolve all Firestore recipes synchronously (already cached in the stream).
     final allRecipesAsync = ref.watch(recipesProvider);
     final allRecipes = allRecipesAsync.maybeWhen(
       data: (r) => r,
@@ -148,35 +272,45 @@ class _SavedScreenState extends ConsumerState<SavedScreen> {
     );
 
     return Scaffold(
-      floatingActionButton: _selectedTabIndex == 0
-          ? FloatingActionButton.extended(
-              onPressed: _showCreateCookbookDialog,
-              backgroundColor: AppColors.sagePrimary,
-              foregroundColor: Colors.white,
-              elevation: 4,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-              icon: const Icon(Icons.add_rounded, size: 22),
-              label: Text(
-                'New Cookbook',
-                style: AppTypography.labelMedium.copyWith(color: Colors.white, fontWeight: FontWeight.w700),
-              ),
-            )
-          : null,
+      floatingActionButtonLocation: const FloatingAboveBottomNavLocation(),
+      floatingActionButton: AnimatedScale(
+        scale: _selectedTabIndex == 0 ? 1.0 : 0.0,
+        duration: const Duration(milliseconds: 200),
+        curve: Curves.easeOutCubic,
+        child: FloatingActionButton.extended(
+          onPressed: _showCreateCookbookDialog,
+          backgroundColor: AppColors.sagePrimary,
+          foregroundColor: Colors.white,
+          elevation: 4,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+          icon: const Icon(Icons.add_rounded, size: 22),
+          label: Text(
+            'New Cookbook',
+            style: AppTypography.labelMedium.copyWith(color: Colors.white, fontWeight: FontWeight.w700),
+          ),
+        ),
+      ),
       body: SafeArea(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
+        bottom: false,
+        child: ResponsiveContent(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
             // Top Header
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(
-                    'My Recipes',
-                    style: AppTypography.displayLarge.copyWith(
-                      fontSize: 28,
-                      fontWeight: FontWeight.w800,
+                  Expanded(
+                    child: Text(
+                      'My Recipes',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTypography.displayLarge.copyWith(
+                        fontSize: 28,
+                        fontWeight: FontWeight.w800,
+                      ),
                     ),
                   ),
                 ],
@@ -215,28 +349,30 @@ class _SavedScreenState extends ConsumerState<SavedScreen> {
 
             const SizedBox(height: 14),
 
-            // Search Bar with Sort and View Toggle
+            // Search Bar with Sort and View Toggle (matching Home search bar style)
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 20),
               child: Row(
                 children: [
                   Expanded(
                     child: Container(
+                      constraints: const BoxConstraints(minHeight: 48),
                       decoration: BoxDecoration(
                         color: AppColors.surfaceWhite,
                         borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: AppColors.borderLight.withAlpha(130)),
                         boxShadow: [
                           BoxShadow(
-                            color: AppColors.darkForestGreen.withAlpha(8),
-                            blurRadius: 10,
-                            offset: const Offset(0, 3),
+                            color: AppColors.darkForestGreen.withAlpha(10),
+                            blurRadius: 14,
+                            offset: const Offset(0, 4),
                           ),
                         ],
                       ),
                       child: TextField(
                         controller: _searchController,
                         onChanged: (val) => setState(() => _searchQuery = val.trim()),
-                        style: AppTypography.bodyMedium.copyWith(color: AppColors.textPrimary),
+                        style: AppTypography.bodyMedium.copyWith(color: AppColors.textPrimary, fontSize: 13),
                         decoration: InputDecoration(
                           hintText: _selectedTabIndex == 0 ? 'Search cookbooks...' : 'Search by name or ingredient...',
                           hintStyle: AppTypography.bodyMedium.copyWith(color: AppColors.textMuted, fontSize: 13),
@@ -290,6 +426,37 @@ class _SavedScreenState extends ConsumerState<SavedScreen> {
             ),
           ],
         ),
+        ),
+      ),
+    );
+  }
+
+  void _confirmDeleteCookbook(BuildContext context, WidgetRef ref, Cookbook cookbook) {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppColors.surfaceWhite,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: Text('Delete "${cookbook.name}"?', style: AppTypography.titleMedium),
+        content: Text('Are you sure you want to delete this cookbook? The recipes will not be deleted.', style: AppTypography.bodyMedium),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancel', style: TextStyle(color: AppColors.textSecondary)),
+          ),
+          TextButton(
+            onPressed: () {
+              Navigator.pop(ctx);
+              ref.read(cookbooksProvider.notifier).deleteCookbook(cookbook.id);
+              showAppSnackBar(
+                context,
+                'Deleted cookbook "${cookbook.name}"',
+                type: AppSnackBarType.info,
+              );
+            },
+            child: const Text('Delete', style: TextStyle(color: Colors.red)),
+          ),
+        ],
       ),
     );
   }
@@ -311,24 +478,34 @@ class _SavedScreenState extends ConsumerState<SavedScreen> {
       );
     }
 
-    return GridView.builder(
-      padding: const EdgeInsets.fromLTRB(20, 4, 20, 80),
-      physics: const BouncingScrollPhysics(),
-      itemCount: filteredCookbooks.length,
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 2,
-        crossAxisSpacing: 14,
-        mainAxisSpacing: 14,
-        childAspectRatio: 0.98,
-      ),
-      itemBuilder: (context, index) {
-        final cookbook = filteredCookbooks[index];
-        final cookbookRecipes = allRecipes.where((r) => cookbook.recipeIds.contains(r.id)).toList();
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final columns = gridColumnsForWidth(MediaQuery.sizeOf(context).width);
+        return GridView.builder(
+          padding: EdgeInsets.fromLTRB(20, 4, 20, getBottomNavContentPadding(context) + 56.0),
+          physics: const BouncingScrollPhysics(),
+          itemCount: filteredCookbooks.length,
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: columns,
+            crossAxisSpacing: 14,
+            mainAxisSpacing: 14,
+            mainAxisExtent: cookbookGridMainAxisExtent(
+              context,
+              columns: columns,
+              contentWidth: constraints.maxWidth,
+            ),
+          ),
+          itemBuilder: (context, index) {
+            final cookbook = filteredCookbooks[index];
+            final cookbookRecipes = allRecipes.where((r) => cookbook.recipeIds.contains(r.id)).toList();
 
-        return CookbookCard(
-          cookbook: cookbook,
-          recipes: cookbookRecipes,
-          onTap: () => context.push('/cookbook/${cookbook.id}'),
+            return CookbookCard(
+              cookbook: cookbook,
+              recipes: cookbookRecipes,
+              onTap: () => context.push('/cookbook/${cookbook.id}'),
+              onLongPress: cookbook.isDefault ? null : () => _showCookbookOptionsSheet(cookbook),
+            );
+          },
         );
       },
     );
@@ -349,28 +526,37 @@ class _SavedScreenState extends ConsumerState<SavedScreen> {
     }
 
     if (_isGridView) {
-      return GridView.builder(
-        padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
-        physics: const BouncingScrollPhysics(),
-        itemCount: filtered.length,
-        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: 2,
-          crossAxisSpacing: 14,
-          mainAxisSpacing: 14,
-          childAspectRatio: 0.82,
-        ),
-        itemBuilder: (context, index) {
-          final recipe = filtered[index];
-          return _RecipeGridCard(
-            recipe: recipe,
-            onTap: () => context.push('/recipe/${recipe.id}'),
+      return LayoutBuilder(
+        builder: (context, constraints) {
+          final columns = gridColumnsForWidth(MediaQuery.sizeOf(context).width);
+          return GridView.builder(
+            padding: EdgeInsets.fromLTRB(20, 4, 20, getBottomNavContentPadding(context)),
+            physics: const BouncingScrollPhysics(),
+            itemCount: filtered.length,
+            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: columns,
+              crossAxisSpacing: 14,
+              mainAxisSpacing: 14,
+              mainAxisExtent: recipeGridMainAxisExtent(
+                context,
+                columns: columns,
+                contentWidth: constraints.maxWidth,
+              ),
+            ),
+            itemBuilder: (context, index) {
+              final recipe = filtered[index];
+              return _RecipeGridCard(
+                recipe: recipe,
+                onTap: () => context.push('/recipe/${recipe.id}'),
+              );
+            },
           );
         },
       );
     }
 
     return ListView.builder(
-      padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+      padding: EdgeInsets.fromLTRB(20, 4, 20, getBottomNavContentPadding(context)),
       physics: const BouncingScrollPhysics(),
       itemCount: filtered.length,
       itemBuilder: (context, index) {
@@ -418,6 +604,8 @@ class _SubTabPill extends StatelessWidget {
         child: Center(
           child: Text(
             label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             style: AppTypography.labelMedium.copyWith(
               color: isSelected ? AppColors.darkForestGreen : AppColors.textSecondary,
               fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
@@ -443,29 +631,35 @@ class _IconButtonBox extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: AppColors.surfaceWhite,
-      borderRadius: BorderRadius.circular(16),
-      elevation: 0,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(16),
-        child: Container(
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
+    return Tooltip(
+      message: tooltip,
+      child: Container(
+        width: 48,
+        height: 48,
+        decoration: BoxDecoration(
+          color: AppColors.surfaceWhite,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: AppColors.borderLight.withAlpha(130)),
+          boxShadow: [
+            BoxShadow(
+              color: AppColors.darkForestGreen.withAlpha(10),
+              blurRadius: 14,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: onTap,
             borderRadius: BorderRadius.circular(16),
-            boxShadow: [
-              BoxShadow(
-                color: AppColors.darkForestGreen.withAlpha(8),
-                blurRadius: 10,
-                offset: const Offset(0, 3),
+            child: Center(
+              child: Icon(
+                icon,
+                size: 20,
+                color: AppColors.sagePrimary,
               ),
-            ],
-          ),
-          child: Icon(
-            icon,
-            size: 20,
-            color: AppColors.sagePrimary,
+            ),
           ),
         ),
       ),
@@ -484,9 +678,8 @@ class _RecipeGridCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final isFavorite = ref.watch(
-      favoriteRecipeIdsProvider.select((set) => set.contains(recipe.id)),
-    );
+    final isSaved = ref.watch(isRecipeSavedProvider(recipe.id));
+    final isNew = ref.watch(isNewRecipeProvider(recipe));
     final categoryModel = ref.watch(categoryByIdProvider(recipe.category));
 
     return Container(
@@ -516,12 +709,17 @@ class _RecipeGridCard extends ConsumerWidget {
                   children: [
                     ClipRRect(
                       borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
-                      child: AppNetworkImage(
-                        imageUrl: recipe.imageUrl,
-                        youtubeVideoId: recipe.youtubeVideoId,
+                      child: RecipeImage(
+                        recipe: recipe,
                         fit: BoxFit.cover,
                       ),
                     ),
+                    if (isNew)
+                      const Positioned(
+                        top: 8,
+                        left: 8,
+                        child: NewBadge(),
+                      ),
                     Positioned(
                       top: 8,
                       right: 8,
@@ -534,13 +732,11 @@ class _RecipeGridCard extends ConsumerWidget {
                           padding: EdgeInsets.zero,
                           constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
                           icon: Icon(
-                            isFavorite ? Icons.favorite_rounded : Icons.favorite_border_rounded,
-                            color: isFavorite ? AppColors.favoriteRed : AppColors.textMuted,
+                            isSaved ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+                            color: isSaved ? AppColors.favoriteRed : AppColors.textMuted,
                             size: 18,
                           ),
-                          onPressed: () {
-                            ref.read(favoriteRecipeIdsProvider.notifier).toggleFavorite(recipe.id);
-                          },
+                          onPressed: () => handleHeartTap(context, ref, recipe.id),
                         ),
                       ),
                     ),
@@ -567,16 +763,22 @@ class _RecipeGridCard extends ConsumerWidget {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        TagChip(
-                          label: '${categoryModel.emoji} ${categoryModel.name}',
-                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        Flexible(
+                          child: TagChip(
+                            label: '${categoryModel.emoji} ${categoryModel.name}',
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          ),
                         ),
+                        const SizedBox(width: 6),
                         Row(
+                          mainAxisSize: MainAxisSize.min,
                           children: [
                             const Icon(Icons.access_time_rounded, size: 11, color: AppColors.textMuted),
                             const SizedBox(width: 3),
                             Text(
                               recipe.prepTimeFormatted,
+                              maxLines: 1,
+                              softWrap: false,
                               style: AppTypography.labelSmall.copyWith(
                                 fontSize: 10,
                                 color: AppColors.textMuted,

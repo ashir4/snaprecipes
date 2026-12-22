@@ -1,27 +1,36 @@
+import 'package:chewie/chewie.dart';
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
+import 'package:video_player/video_player.dart';
 import 'package:youtube_player_iframe/youtube_player_iframe.dart';
 
+import '../../../core/constants/bunny_config.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/app_network_image.dart';
 import '../../../models/recipe.dart';
 
-/// Top video section — YouTube iframe with themed overlay controls,
-/// thumbnail poster before first play, error state, floating nav buttons.
+/// Top video section supporting Bunny Stream (HLS), YouTube iframe, or poster image.
 class VideoSection extends StatefulWidget {
   final Recipe recipe;
   final VoidCallback onBackTap;
   final bool isFavorite;
-  final VoidCallback onFavoriteTap;
-  final VoidCallback onSaveToCookbookTap;
+  final VoidCallback? onFavoriteTap;
+  final VoidCallback? onSaveToCookbookTap;
+  final VoidCallback? onEditTap;
+  final VoidCallback? onDeleteTap;
+  final bool isFeaturedToday;
+  final VoidCallback? onFeaturedTap;
 
   const VideoSection({
     super.key,
     required this.recipe,
     required this.onBackTap,
-    required this.isFavorite,
-    required this.onFavoriteTap,
-    required this.onSaveToCookbookTap,
+    this.isFavorite = false,
+    this.onFavoriteTap,
+    this.onSaveToCookbookTap,
+    this.onEditTap,
+    this.onDeleteTap,
+    this.isFeaturedToday = false,
+    this.onFeaturedTap,
   });
 
   @override
@@ -29,29 +38,33 @@ class VideoSection extends StatefulWidget {
 }
 
 class _VideoSectionState extends State<VideoSection>
-    with SingleTickerProviderStateMixin {
-  YoutubePlayerController? _controller;
+    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
+  // YouTube player
+  YoutubePlayerController? _ytController;
 
-  /// True after the user taps play for the first time — switches poster → iframe.
+  // Bunny Stream player
+  VideoPlayerController? _bunnyVideoCtrl;
+  ChewieController? _chewieCtrl;
+
   bool _isPlaying = false;
-
-  /// Set to true when the iframe itself reports an error.
+  bool _isBunnyInitializing = false;
   bool _hasError = false;
-
-  /// Mute state tracked locally (controller.isMuted is async; we update this
-  /// whenever we call mute() / unMute()).
   bool _isMuted = false;
 
-  /// Controls the brief fade-in/fade-out of the centered play/pause icon.
   late final AnimationController _iconFade;
 
-  String? get _videoId => widget.recipe.youtubeVideoId;
+  bool get _hasBunny =>
+      widget.recipe.bunnyVideoId != null &&
+      widget.recipe.bunnyVideoId!.trim().isNotEmpty;
 
-  // ── Lifecycle ─────────────────────────────────────────────────────────────
+  bool get _hasYouTube =>
+      widget.recipe.youtubeVideoId != null &&
+      widget.recipe.youtubeVideoId!.trim().isNotEmpty;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _iconFade = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 400),
@@ -59,40 +72,102 @@ class _VideoSectionState extends State<VideoSection>
   }
 
   @override
-  void dispose() {
-    _iconFade.dispose();
-    _controller?.close();
-    super.dispose();
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.inactive) {
+      _bunnyVideoCtrl?.pause();
+      _ytController?.pauseVideo();
+    }
   }
 
-  // ── Controller factory ────────────────────────────────────────────────────
-
-  YoutubePlayerController _buildController(String id) {
-    return YoutubePlayerController.fromVideoId(
-      videoId: id,
-      autoPlay: true,
-      params: const YoutubePlayerParams(
-        showControls: false,
-        showFullscreenButton: false,
-        mute: false,
-        loop: true,
-        playsInline: true,
-        strictRelatedVideos: true,
-        // Disable captions: enableCaption is the real param name in this package
-        enableCaption: false,
-        // Disable annotations via showVideoAnnotations (maps to iv_load_policy=3)
-        showVideoAnnotations: false,
-      ),
-    );
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _iconFade.dispose();
+    _ytController?.close();
+    _chewieCtrl?.dispose();
+    _bunnyVideoCtrl?.dispose();
+    super.dispose();
   }
 
   // ── Actions ───────────────────────────────────────────────────────────────
 
   void _startVideo() {
-    final id = _videoId;
-    if (id == null || id.isEmpty) return;
+    if (_hasBunny) {
+      _startBunny(widget.recipe.bunnyVideoId!.trim());
+    } else if (_hasYouTube) {
+      _startYouTube(widget.recipe.youtubeVideoId!.trim());
+    }
+  }
+
+  Future<void> _startBunny(String bunnyId) async {
+    setState(() {
+      _isPlaying = true;
+      _isBunnyInitializing = true;
+      _hasError = false;
+    });
+
     try {
-      _controller ??= _buildController(id);
+      final hlsUrl = bunnyHlsUrl(bunnyId);
+      _bunnyVideoCtrl?.dispose();
+      _chewieCtrl?.dispose();
+
+      final controller = VideoPlayerController.networkUrl(Uri.parse(hlsUrl));
+      _bunnyVideoCtrl = controller;
+      await controller.initialize();
+
+      double aspectRatio = 16 / 9;
+      if (controller.value.aspectRatio > 0) {
+        aspectRatio = controller.value.aspectRatio;
+      }
+
+      _chewieCtrl = ChewieController(
+        videoPlayerController: controller,
+        autoPlay: true,
+        looping: true,
+        aspectRatio: aspectRatio,
+        allowFullScreen: false,
+        allowMuting: true,
+        showControls: true,
+        materialProgressColors: ChewieProgressColors(
+          playedColor: AppColors.sagePrimary,
+          handleColor: AppColors.sagePrimary,
+          backgroundColor: Colors.white24,
+          bufferedColor: Colors.white38,
+        ),
+      );
+
+      if (mounted) {
+        setState(() {
+          _isBunnyInitializing = false;
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _isBunnyInitializing = false;
+          _hasError = true;
+        });
+      }
+    }
+  }
+
+  void _startYouTube(String ytId) {
+    try {
+      _ytController ??= YoutubePlayerController.fromVideoId(
+        videoId: ytId,
+        autoPlay: true,
+        params: const YoutubePlayerParams(
+          showControls: false,
+          showFullscreenButton: false,
+          mute: false,
+          loop: true,
+          playsInline: true,
+          strictRelatedVideos: true,
+          enableCaption: false,
+          showVideoAnnotations: false,
+        ),
+      );
       if (mounted) {
         setState(() {
           _isPlaying = true;
@@ -104,9 +179,8 @@ class _VideoSectionState extends State<VideoSection>
     }
   }
 
-  /// Toggle play/pause based on the current [playerState] from [YoutubePlayerValue].
-  void _togglePlayPause(PlayerState playerState) {
-    final ctrl = _controller;
+  void _toggleYtPlayPause(PlayerState playerState) {
+    final ctrl = _ytController;
     if (ctrl == null) return;
 
     if (playerState == PlayerState.playing) {
@@ -115,7 +189,6 @@ class _VideoSectionState extends State<VideoSection>
       ctrl.playVideo();
     }
 
-    // Flash the icon, then fade it out after a short delay.
     _iconFade.forward(from: 0).then((_) {
       Future.delayed(const Duration(milliseconds: 600), () {
         if (mounted) _iconFade.reverse();
@@ -123,8 +196,8 @@ class _VideoSectionState extends State<VideoSection>
     });
   }
 
-  void _toggleMute() {
-    final ctrl = _controller;
+  void _toggleYtMute() {
+    final ctrl = _ytController;
     if (ctrl == null) return;
     if (_isMuted) {
       ctrl.unMute();
@@ -135,21 +208,12 @@ class _VideoSectionState extends State<VideoSection>
     }
   }
 
-  Future<void> _openOnYouTube() async {
-    final id = _videoId;
-    if (id == null || id.isEmpty) return;
-    final uri = Uri.parse('https://www.youtube.com/watch?v=$id');
-    if (await canLaunchUrl(uri)) {
-      await launchUrl(uri, mode: LaunchMode.externalApplication);
-    }
-  }
-
   // ── Build ─────────────────────────────────────────────────────────────────
 
   @override
   Widget build(BuildContext context) {
     final screenHeight = MediaQuery.of(context).size.height;
-    final maxVideoHeight = screenHeight * 0.45;
+    final maxVideoHeight = screenHeight * 0.60;
 
     return SizedBox(
       height: maxVideoHeight,
@@ -157,47 +221,66 @@ class _VideoSectionState extends State<VideoSection>
       child: Stack(
         fit: StackFit.expand,
         children: [
-          // ── Layer 1: iframe player or poster ──────────────────────────────
-          if (_isPlaying && _controller != null)
-            _buildPlayerLayer()
-          else
+          // ── Layer 1: Player or Poster ────────────────────────────────────
+          if (_isPlaying) ...[
+            if (_hasBunny) _buildBunnyPlayerLayer() else if (_hasYouTube) _buildYtPlayerLayer(),
+          ] else
             _buildPosterLayer(),
 
-          // ── Layer 2: Floating navigation buttons (unchanged) ─────────────
+          // ── Layer 2: Floating Navigation Controls ─────────────────────────
           SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  _FloatingActionButton(
-                    icon: Icons.arrow_back_ios_new_rounded,
-                    iconSize: 18,
-                    onTap: widget.onBackTap,
-                  ),
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      _FloatingActionButton(
-                        icon: Icons.bookmark_add_outlined,
-                        iconColor: AppColors.darkForestGreen,
-                        iconSize: 20,
-                        onTap: widget.onSaveToCookbookTap,
+            child: Align(
+              alignment: Alignment.topLeft,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    _FloatingActionButton(
+                      icon: Icons.arrow_back_ios_new_rounded,
+                      iconSize: 18,
+                      onTap: widget.onBackTap,
+                    ),
+                    if (widget.onFeaturedTap != null ||
+                        widget.onEditTap != null ||
+                        widget.onDeleteTap != null)
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (widget.onFeaturedTap != null) ...[
+                            _FloatingActionButton(
+                              icon: widget.isFeaturedToday
+                                  ? Icons.star_rounded
+                                  : Icons.star_outline_rounded,
+                              iconColor: widget.isFeaturedToday
+                                  ? Colors.amber.shade700
+                                  : AppColors.sagePrimary,
+                              iconSize: 20,
+                              onTap: widget.onFeaturedTap!,
+                            ),
+                            const SizedBox(width: 8),
+                          ],
+                          if (widget.onEditTap != null) ...[
+                            _FloatingActionButton(
+                              icon: Icons.edit_outlined,
+                              iconColor: AppColors.sagePrimary,
+                              iconSize: 20,
+                              onTap: widget.onEditTap!,
+                            ),
+                            const SizedBox(width: 8),
+                          ],
+                          if (widget.onDeleteTap != null) ...[
+                            _FloatingActionButton(
+                              icon: Icons.delete_outline_rounded,
+                              iconColor: Colors.red,
+                              iconSize: 20,
+                              onTap: widget.onDeleteTap!,
+                            ),
+                          ],
+                        ],
                       ),
-                      const SizedBox(width: 8),
-                      _FloatingActionButton(
-                        icon: widget.isFavorite
-                            ? Icons.favorite_rounded
-                            : Icons.favorite_border_rounded,
-                        iconColor: widget.isFavorite
-                            ? AppColors.favoriteRed
-                            : AppColors.darkForestGreen,
-                        iconSize: 22,
-                        onTap: widget.onFavoriteTap,
-                      ),
-                    ],
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
@@ -206,15 +289,36 @@ class _VideoSectionState extends State<VideoSection>
     );
   }
 
-  // ── Player layer (after first play) ──────────────────────────────────────
+  // ── Bunny Player Layer ───────────────────────────────────────────────────
 
-  Widget _buildPlayerLayer() {
-    final ctrl = _controller!;
+  Widget _buildBunnyPlayerLayer() {
+    if (_isBunnyInitializing) {
+      return Container(
+        color: Colors.black,
+        child: const Center(
+          child: CircularProgressIndicator(color: AppColors.sagePrimary),
+        ),
+      );
+    }
+
+    if (_hasError || _chewieCtrl == null) {
+      return _buildErrorOverlay();
+    }
+
+    return Container(
+      color: Colors.black,
+      child: Chewie(controller: _chewieCtrl!),
+    );
+  }
+
+  // ── YouTube Player Layer ──────────────────────────────────────────────────
+
+  Widget _buildYtPlayerLayer() {
+    final ctrl = _ytController!;
 
     return Stack(
       fit: StackFit.expand,
       children: [
-        // ── The iframe ────────────────────────────────────────────────────
         Container(
           color: Colors.black,
           child: YoutubePlayer(
@@ -222,10 +326,6 @@ class _VideoSectionState extends State<VideoSection>
             aspectRatio: 16 / 9,
           ),
         ),
-
-        // ── Overlay controls driven by YoutubeValueBuilder ────────────────
-        // YoutubeValueBuilder listens to ctrl.stream (YoutubePlayerValue)
-        // for playerState changes only.
         YoutubeValueBuilder(
           controller: ctrl,
           builder: (context, value) {
@@ -236,25 +336,15 @@ class _VideoSectionState extends State<VideoSection>
             return Stack(
               fit: StackFit.expand,
               children: [
-                // ── Buffering spinner ───────────────────────────────────
                 if (isBuffering)
                   const Center(
-                    child: SizedBox(
-                      width: 36,
-                      height: 36,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2.5,
-                        color: Colors.white70,
-                      ),
-                    ),
+                    child: CircularProgressIndicator(color: AppColors.sagePrimary),
                   ),
-
-                // ── Tap-to-play/pause overlay ───────────────────────────
                 Positioned.fill(
-                  bottom: 44, // leave room for the bottom bar
+                  bottom: 44,
                   child: GestureDetector(
                     behavior: HitTestBehavior.translucent,
-                    onTap: () => _togglePlayPause(playerState),
+                    onTap: () => _toggleYtPlayPause(playerState),
                     child: Center(
                       child: FadeTransition(
                         opacity: _iconFade,
@@ -264,15 +354,7 @@ class _VideoSectionState extends State<VideoSection>
                           decoration: BoxDecoration(
                             color: AppColors.sagePrimary.withAlpha(220),
                             shape: BoxShape.circle,
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.black.withAlpha(60),
-                                blurRadius: 16,
-                                offset: const Offset(0, 4),
-                              ),
-                            ],
-                            border:
-                                Border.all(color: Colors.white, width: 2),
+                            border: Border.all(color: Colors.white, width: 2),
                           ),
                           child: Icon(
                             isActuallyPlaying
@@ -290,8 +372,6 @@ class _VideoSectionState extends State<VideoSection>
             );
           },
         ),
-
-        // ── Bottom bar: progress (from videoStateStream) + mute ──────────
         Positioned(
           left: 0,
           right: 0,
@@ -299,29 +379,25 @@ class _VideoSectionState extends State<VideoSection>
           child: _VideoBottomBar(
             controller: ctrl,
             isMuted: _isMuted,
-            onToggleMute: _toggleMute,
+            onToggleMute: _toggleYtMute,
           ),
         ),
       ],
     );
   }
 
-  // ── Poster layer (before first play) ─────────────────────────────────────
+  // ── Poster Layer ─────────────────────────────────────────────────────────
 
   Widget _buildPosterLayer() {
-    final hasVideoId = _videoId != null && _videoId!.isNotEmpty;
+    final hasVideo = _hasBunny || _hasYouTube;
 
     return Stack(
       fit: StackFit.expand,
       children: [
-        // Thumbnail image
         AppNetworkImage(
-          imageUrl: widget.recipe.imageUrl,
-          youtubeVideoId: _videoId,
+          imageUrl: widget.recipe.displayImage,
           fit: BoxFit.cover,
         ),
-
-        // Gradient vignette
         Container(
           decoration: BoxDecoration(
             gradient: LinearGradient(
@@ -335,9 +411,7 @@ class _VideoSectionState extends State<VideoSection>
             ),
           ),
         ),
-
-        // Play button — only when there's a YouTube video ID
-        if (hasVideoId && !_hasError)
+        if (hasVideo && !_hasError)
           Center(
             child: GestureDetector(
               onTap: _startVideo,
@@ -347,6 +421,7 @@ class _VideoSectionState extends State<VideoSection>
                 decoration: BoxDecoration(
                   color: AppColors.sagePrimary.withAlpha(230),
                   shape: BoxShape.circle,
+                  border: Border.all(color: Colors.white, width: 2.5),
                   boxShadow: [
                     BoxShadow(
                       color: Colors.black.withAlpha(60),
@@ -354,7 +429,6 @@ class _VideoSectionState extends State<VideoSection>
                       offset: const Offset(0, 4),
                     ),
                   ],
-                  border: Border.all(color: Colors.white, width: 2.5),
                 ),
                 child: const Icon(
                   Icons.play_arrow_rounded,
@@ -364,65 +438,48 @@ class _VideoSectionState extends State<VideoSection>
               ),
             ),
           ),
-
-        // Error overlay
-        if (_hasError)
-          Positioned(
-            bottom: 16,
-            left: 20,
-            right: 20,
-            child: Container(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-              decoration: BoxDecoration(
-                color: Colors.black.withAlpha(180),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const Icon(Icons.info_outline_rounded,
-                      color: Colors.white70, size: 16),
-                  const SizedBox(width: 8),
-                  const Expanded(
-                    child: Text(
-                      'Video unavailable',
-                      style: TextStyle(color: Colors.white, fontSize: 12),
-                    ),
-                  ),
-                  TextButton(
-                    onPressed: _openOnYouTube,
-                    style: TextButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 10, vertical: 4),
-                      minimumSize: Size.zero,
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    ),
-                    child: const Text(
-                      'Open on YouTube',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        decoration: TextDecoration.underline,
-                        decorationColor: Colors.white,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
+        if (_hasError) _buildErrorOverlay(),
       ],
     );
   }
-}
 
-// ===========================================================================
-// Bottom bar: progress from videoStateStream + mute button
-// Uses a StreamBuilder on controller.videoStateStream (YoutubeVideoState)
-// for real-time position, and controller.metadata.duration for total.
-// ===========================================================================
+  Widget _buildErrorOverlay() {
+    return Container(
+      color: Colors.black87,
+      child: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.wifi_off_rounded,
+                  color: Colors.white70, size: 36),
+              const SizedBox(height: 10),
+              const Text(
+                'Video needs internet',
+                style: TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w600),
+              ),
+              const SizedBox(height: 12),
+              ElevatedButton.icon(
+                onPressed: _startVideo,
+                icon: const Icon(Icons.refresh_rounded, size: 16),
+                label: const Text('Retry'),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.sagePrimary,
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
 
 class _VideoBottomBar extends StatelessWidget {
   final YoutubePlayerController controller;
@@ -452,12 +509,10 @@ class _VideoBottomBar extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          // ── Progress slider driven by videoStateStream ──────────────────
           Expanded(
             child: StreamBuilder<YoutubeVideoState>(
               stream: controller.videoStateStream,
               builder: (context, snapshot) {
-                // Total duration from metadata (available once video loads)
                 final totalSecs = controller.metadata.duration.inSeconds
                     .toDouble()
                     .clamp(1.0, double.infinity);
@@ -493,8 +548,6 @@ class _VideoBottomBar extends StatelessWidget {
               },
             ),
           ),
-
-          // ── Mute / unmute button ────────────────────────────────────────
           GestureDetector(
             onTap: onToggleMute,
             child: Container(
@@ -516,10 +569,6 @@ class _VideoBottomBar extends StatelessWidget {
     );
   }
 }
-
-// ===========================================================================
-// Floating nav button (unchanged)
-// ===========================================================================
 
 class _FloatingActionButton extends StatelessWidget {
   final IconData icon;

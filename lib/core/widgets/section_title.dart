@@ -23,16 +23,21 @@ class SectionTitle extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          Text(
-            title.toUpperCase(),
-            style: AppTypography.labelMedium.copyWith(
-              color: AppColors.textSecondary,
-              letterSpacing: 1.5,
-              fontWeight: FontWeight.w700,
-              fontSize: 12,
+          Expanded(
+            child: Text(
+              title.toUpperCase(),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppTypography.labelMedium.copyWith(
+                color: AppColors.textSecondary,
+                letterSpacing: 1.5,
+                fontWeight: FontWeight.w700,
+                fontSize: 12,
+              ),
             ),
           ),
-          if (actionText != null && onActionTap != null)
+          if (actionText != null && onActionTap != null) ...[
+            const SizedBox(width: 8),
             InkWell(
               onTap: onActionTap,
               borderRadius: BorderRadius.circular(8),
@@ -40,6 +45,8 @@ class SectionTitle extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
                 child: Text(
                   actionText!,
+                  maxLines: 1,
+                  softWrap: false,
                   style: AppTypography.labelMedium.copyWith(
                     color: AppColors.sagePrimary,
                     fontWeight: FontWeight.w600,
@@ -47,6 +54,7 @@ class SectionTitle extends StatelessWidget {
                 ),
               ),
             ),
+          ],
         ],
       ),
     );

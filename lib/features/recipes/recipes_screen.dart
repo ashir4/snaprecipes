@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_typography.dart';
+import '../../core/utils/responsive.dart';
 import '../../core/widgets/recipe_tile.dart';
 import '../../data/category_repository.dart';
 import '../../data/recipes_provider.dart';
@@ -12,8 +13,13 @@ import '../../models/recipe.dart';
 
 class RecipesScreen extends ConsumerStatefulWidget {
   final String? initialCategory;
+  final bool? initialHasVideo;
 
-  const RecipesScreen({super.key, this.initialCategory});
+  const RecipesScreen({
+    super.key,
+    this.initialCategory,
+    this.initialHasVideo,
+  });
 
   @override
   ConsumerState<RecipesScreen> createState() => _RecipesScreenState();
@@ -22,6 +28,7 @@ class RecipesScreen extends ConsumerStatefulWidget {
 class _RecipesScreenState extends ConsumerState<RecipesScreen> {
   String? _selectedCategoryId;
   String? _selectedGroup; // 'all', 'drinks', 'food' or null
+  late bool _hasVideoOnly;
   String _searchQuery = '';
   final TextEditingController _searchCtrl = TextEditingController();
 
@@ -29,6 +36,7 @@ class _RecipesScreenState extends ConsumerState<RecipesScreen> {
   void initState() {
     super.initState();
     _selectedCategoryId = widget.initialCategory;
+    _hasVideoOnly = widget.initialHasVideo ?? false;
   }
 
   @override
@@ -40,6 +48,14 @@ class _RecipesScreenState extends ConsumerState<RecipesScreen> {
   List<Recipe> _applyFilters(List<Recipe> all, List<CategoryModel> categories) {
     var result = all;
     final catMap = {for (final c in categories) c.id: c};
+
+    // Filter by hasVideo
+    if (_hasVideoOnly) {
+      result = result.where((r) =>
+          (r.bunnyVideoId != null && r.bunnyVideoId!.isNotEmpty) ||
+          (r.youtubeVideoId != null && r.youtubeVideoId!.isNotEmpty)
+      ).toList();
+    }
 
     // Filter by Group (drinks / food)
     if (_selectedGroup != null && _selectedGroup != 'all') {
@@ -62,9 +78,8 @@ class _RecipesScreenState extends ConsumerState<RecipesScreen> {
         final matchName = r.name.toLowerCase().contains(q);
         final matchCatName = cat?.name.toLowerCase().contains(q) ?? false;
         final matchCatId = r.category.toLowerCase().contains(q);
-        final matchTag = r.tags.any((t) => t.toLowerCase().contains(q));
         final matchIng = r.ingredients.any((i) => i.name.toLowerCase().contains(q));
-        return matchName || matchCatName || matchCatId || matchTag || matchIng;
+        return matchName || matchCatName || matchCatId || matchIng;
       }).toList();
     }
 
@@ -79,84 +94,92 @@ class _RecipesScreenState extends ConsumerState<RecipesScreen> {
       builder: (ctx) {
         return StatefulBuilder(
           builder: (context, setSheetState) {
-            return Container(
-              decoration: const BoxDecoration(
-                color: AppColors.creamBackground,
-                borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-              ),
-              padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
-              child: SafeArea(
-                top: false,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Center(
-                      child: Container(
-                        width: 40,
-                        height: 4,
-                        decoration: BoxDecoration(
-                          color: AppColors.textMuted.withAlpha(100),
-                          borderRadius: BorderRadius.circular(2),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            return Padding(
+              padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+              child: Container(
+                decoration: const BoxDecoration(
+                  color: AppColors.creamBackground,
+                  borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+                ),
+                padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+                child: SafeArea(
+                  top: false,
+                  child: SingleChildScrollView(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('Filter Recipes',
-                            style: AppTypography.titleMedium
-                                .copyWith(fontWeight: FontWeight.w800)),
-                        TextButton(
-                          onPressed: () {
-                            setState(() {
-                              _selectedGroup = null;
-                              _selectedCategoryId = null;
-                            });
-                            Navigator.pop(context);
-                          },
-                          child: Text('Reset',
-                              style: AppTypography.labelMedium
-                                  .copyWith(color: AppColors.sagePrimary)),
+                        Center(
+                          child: Container(
+                            width: 40,
+                            height: 4,
+                            decoration: BoxDecoration(
+                              color: AppColors.textMuted.withAlpha(100),
+                              borderRadius: BorderRadius.circular(2),
+                            ),
+                          ),
                         ),
-                      ],
-                    ),
-                    const SizedBox(height: 16),
+                        const SizedBox(height: 16),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Expanded(
+                              child: Text('Filter Recipes',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: AppTypography.titleMedium
+                                      .copyWith(fontWeight: FontWeight.w800)),
+                            ),
+                            TextButton(
+                              onPressed: () {
+                                setState(() {
+                                  _selectedGroup = null;
+                                  _selectedCategoryId = null;
+                                  _hasVideoOnly = false;
+                                });
+                                Navigator.pop(context);
+                              },
+                              child: Text('Reset',
+                                  style: AppTypography.labelMedium
+                                      .copyWith(color: AppColors.sagePrimary)),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 16),
 
-                    // ── Group Option (All / Drinks / Food) ─────────────────
-                    Text('Group', style: AppTypography.labelLarge),
-                    const SizedBox(height: 8),
-                    Row(
-                      children: [
-                        _FilterGroupOption(
-                          label: 'All',
-                          isSelected: _selectedGroup == null || _selectedGroup == 'all',
-                          onTap: () {
-                            setSheetState(() => _selectedGroup = 'all');
-                            setState(() => _selectedGroup = 'all');
-                          },
+                        // ── Group Option (All / Drinks / Food) ─────────────────
+                        Text('Group', style: AppTypography.labelLarge),
+                        const SizedBox(height: 8),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            _FilterGroupOption(
+                              label: 'All',
+                              isSelected: _selectedGroup == null || _selectedGroup == 'all',
+                              onTap: () {
+                                setSheetState(() => _selectedGroup = 'all');
+                                setState(() => _selectedGroup = 'all');
+                              },
+                            ),
+                            _FilterGroupOption(
+                              label: '🥤 Drinks',
+                              isSelected: _selectedGroup == 'drinks',
+                              onTap: () {
+                                setSheetState(() => _selectedGroup = 'drinks');
+                                setState(() => _selectedGroup = 'drinks');
+                              },
+                            ),
+                            _FilterGroupOption(
+                              label: '🍽️ Food',
+                              isSelected: _selectedGroup == 'food',
+                              onTap: () {
+                                setSheetState(() => _selectedGroup = 'food');
+                                setState(() => _selectedGroup = 'food');
+                              },
+                            ),
+                          ],
                         ),
-                        const SizedBox(width: 8),
-                        _FilterGroupOption(
-                          label: '🥤 Drinks',
-                          isSelected: _selectedGroup == 'drinks',
-                          onTap: () {
-                            setSheetState(() => _selectedGroup = 'drinks');
-                            setState(() => _selectedGroup = 'drinks');
-                          },
-                        ),
-                        const SizedBox(width: 8),
-                        _FilterGroupOption(
-                          label: '🍽️ Food',
-                          isSelected: _selectedGroup == 'food',
-                          onTap: () {
-                            setSheetState(() => _selectedGroup = 'food');
-                            setState(() => _selectedGroup = 'food');
-                          },
-                        ),
-                      ],
-                    ),
 
                     const SizedBox(height: 20),
 
@@ -194,6 +217,8 @@ class _RecipesScreenState extends ConsumerState<RecipesScreen> {
                   ],
                 ),
               ),
+              ),
+              ),
             );
           },
         );
@@ -208,7 +233,9 @@ class _RecipesScreenState extends ConsumerState<RecipesScreen> {
     final categories = categoriesAsync.valueOrNull ?? [];
 
     String appBarTitle = 'All Recipes';
-    if (_selectedCategoryId != null) {
+    if (_hasVideoOnly) {
+      appBarTitle = '📹 Video Recipes';
+    } else if (_selectedCategoryId != null) {
       final selectedCat = ref.watch(categoryByIdProvider(_selectedCategoryId!));
       appBarTitle = '${selectedCat.emoji} ${selectedCat.name}';
     } else if (_selectedGroup == 'drinks') {
@@ -225,8 +252,11 @@ class _RecipesScreenState extends ConsumerState<RecipesScreen> {
         surfaceTintColor: Colors.transparent,
         elevation: 0,
       ),
-      body: Column(
-        children: [
+      body: SafeArea(
+        top: false,
+        child: ResponsiveContent(
+          child: Column(
+            children: [
           // ── Search bar & Filter button ───────────────────────────────────
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
@@ -290,17 +320,41 @@ class _RecipesScreenState extends ConsumerState<RecipesScreen> {
             ),
           ),
 
+          // ── Removable Video filter chip if active ────────────────────────
+          if (_hasVideoOnly)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Chip(
+                  avatar: const Icon(Icons.play_circle_fill_rounded, size: 16, color: AppColors.sagePrimary),
+                  label: const Text('Videos only'),
+                  deleteIcon: const Icon(Icons.close_rounded, size: 16),
+                  onDeleted: () => setState(() => _hasVideoOnly = false),
+                  backgroundColor: AppColors.lightGreenChip,
+                  labelStyle: AppTypography.labelMedium.copyWith(
+                    color: AppColors.darkForestGreen,
+                    fontWeight: FontWeight.w700,
+                  ),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                  side: BorderSide.none,
+                ),
+              ),
+            ),
+
           // ── Horizontal category chips ────────────────────────────────────
-          SizedBox(
-            height: 42,
-            child: ListView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 16),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Row(
               children: [
                 _CategoryChip(
                   label: 'All',
-                  isSelected: _selectedCategoryId == null,
-                  onTap: () => setState(() => _selectedCategoryId = null),
+                  isSelected: _selectedCategoryId == null && !_hasVideoOnly,
+                  onTap: () => setState(() {
+                    _selectedCategoryId = null;
+                    _hasVideoOnly = false;
+                  }),
                 ),
                 ...categories.map((cat) => _CategoryChip(
                       label: '${cat.emoji} ${cat.name}',
@@ -331,9 +385,11 @@ class _RecipesScreenState extends ConsumerState<RecipesScreen> {
                   return _EmptyView(
                     message: _searchQuery.isNotEmpty
                         ? 'No recipes match "$_searchQuery".'
-                        : _selectedCategoryId != null
-                            ? 'No recipes found for this category.'
-                            : 'No recipes yet. Check back soon!',
+                        : _hasVideoOnly
+                            ? 'No video recipes available.'
+                            : _selectedCategoryId != null
+                                ? 'No recipes found for this category.'
+                                : 'No recipes yet. Check back soon!',
                   );
                 }
                 return RefreshIndicator(
@@ -356,6 +412,8 @@ class _RecipesScreenState extends ConsumerState<RecipesScreen> {
             ),
           ),
         ],
+      ),
+      ),
       ),
     );
   }

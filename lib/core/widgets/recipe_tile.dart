@@ -6,6 +6,7 @@ import '../../models/recipe.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_typography.dart';
 import 'app_network_image.dart';
+import 'new_badge.dart';
 import 'tag_chip.dart';
 
 /// Reusable horizontal recipe tile with thumbnail, ingredient summary, type chip, and favorite button.
@@ -21,9 +22,8 @@ class RecipeTile extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final isFavorite = ref.watch(
-      favoriteRecipeIdsProvider.select((ids) => ids.contains(recipe.id)),
-    );
+    final isSaved = ref.watch(isRecipeSavedProvider(recipe.id));
+    final isNew = ref.watch(isNewRecipeProvider(recipe));
     final categoryModel = ref.watch(categoryByIdProvider(recipe.category));
 
     // Short summary of ingredients (e.g. "Strawberries, Banana, Almond Milk...")
@@ -51,13 +51,22 @@ class RecipeTile extends ConsumerWidget {
             padding: const EdgeInsets.all(12),
             child: Row(
               children: [
-                // Left thumbnail image
-                AppNetworkImage(
-                  imageUrl: recipe.imageUrl,
-                  youtubeVideoId: recipe.youtubeVideoId,
-                  width: 76,
-                  height: 76,
-                  borderRadius: BorderRadius.circular(16),
+                // Left thumbnail image with optional NEW badge
+                Stack(
+                  children: [
+                    RecipeImage(
+                      recipe: recipe,
+                      width: 76,
+                      height: 76,
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    if (isNew)
+                      const Positioned(
+                        top: 4,
+                        left: 4,
+                        child: NewBadge(),
+                      ),
+                  ],
                 ),
                 const SizedBox(width: 12),
 
@@ -125,15 +134,24 @@ class RecipeTile extends ConsumerWidget {
                 IconButton(
                   padding: EdgeInsets.zero,
                   constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
-                  icon: Icon(
-                    isFavorite ? Icons.favorite_rounded : Icons.favorite_border_rounded,
-                    color: isFavorite ? AppColors.favoriteRed : AppColors.textMuted,
-                    size: 20,
+                  icon: TweenAnimationBuilder<double>(
+                    key: ValueKey(isSaved),
+                    tween: Tween<double>(begin: 0.8, end: 1.0),
+                    duration: const Duration(milliseconds: 200),
+                    curve: Curves.easeOutBack,
+                    builder: (context, scale, child) {
+                      return Transform.scale(
+                        scale: scale,
+                        child: Icon(
+                          isSaved ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+                          color: isSaved ? AppColors.favoriteRed : AppColors.textMuted,
+                          size: 20,
+                        ),
+                      );
+                    },
                   ),
                   splashRadius: 18,
-                  onPressed: () {
-                    ref.read(favoriteRecipeIdsProvider.notifier).toggleFavorite(recipe.id);
-                  },
+                  onPressed: () => handleHeartTap(context, ref, recipe.id),
                 ),
               ],
             ),

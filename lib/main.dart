@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'core/constants/app_constants.dart';
 import 'core/navigation/app_router.dart';
 import 'core/theme/app_theme.dart';
+import 'core/utils/responsive.dart';
 import 'data/recipes_provider.dart';
 import 'firebase_options.dart';
 
@@ -39,6 +40,13 @@ class SnapRecipeApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       theme: AppTheme.lightTheme,
       routerConfig: appRouter,
+      builder: (context, child) {
+        return MediaQuery.withClampedTextScaling(
+          minScaleFactor: 1.0,
+          maxScaleFactor: kMaxTextScaleFactor,
+          child: child ?? const SizedBox.shrink(),
+        );
+      },
     );
   }
 }

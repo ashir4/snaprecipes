@@ -3,11 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_typography.dart';
+import '../../../core/widgets/app_snackbar.dart';
 import '../../../core/widgets/user_avatar.dart';
 import '../../../data/review_repository.dart';
 import '../../../features/auth/admin_provider.dart';
 import '../../../models/review.dart';
-import 'review_sheet.dart';
 import 'star_rating.dart';
 
 /// A single review card.  Shows the reviewer's avatar, name, stars, date,
@@ -84,26 +84,18 @@ class ReviewCard extends ConsumerWidget {
           .read(reviewRepositoryProvider)
           .deleteReviewByUserId(recipeId, review.userId);
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: const Text('Review deleted.'),
-            backgroundColor: AppColors.sagePrimary,
-            behavior: SnackBarBehavior.floating,
-            shape:
-                RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          ),
+        showAppSnackBar(
+          context,
+          'Review deleted.',
+          type: AppSnackBarType.info,
         );
       }
     } on ReviewException catch (e) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(e.message),
-            backgroundColor: Colors.red.shade700,
-            behavior: SnackBarBehavior.floating,
-            shape:
-                RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          ),
+        showAppSnackBar(
+          context,
+          e.message,
+          type: AppSnackBarType.error,
         );
       }
     }
@@ -204,9 +196,13 @@ class ReviewCard extends ConsumerWidget {
                           size: 13,
                         ),
                         const SizedBox(width: 6),
-                        Text(
-                          _relativeDate(review.updatedAt),
-                          style: AppTypography.labelSmall,
+                        Flexible(
+                          child: Text(
+                            _relativeDate(review.updatedAt),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTypography.labelSmall,
+                          ),
                         ),
                       ],
                     ),
@@ -313,16 +309,21 @@ class _ReportSheetState extends ConsumerState<_ReportSheet> {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 8),
-      decoration: const BoxDecoration(
-        color: AppColors.creamBackground,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-      ),
-      padding: const EdgeInsets.fromLTRB(24, 16, 24, 32),
-      child: _done
-          ? _DoneView(onClose: () => Navigator.pop(context))
-          : Column(
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+      child: Container(
+        margin: const EdgeInsets.symmetric(horizontal: 8),
+        decoration: const BoxDecoration(
+          color: AppColors.creamBackground,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+        ),
+        padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
+        child: SafeArea(
+          top: false,
+          child: SingleChildScrollView(
+            child: _done
+                ? _DoneView(onClose: () => Navigator.pop(context))
+                : Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -381,6 +382,9 @@ class _ReportSheetState extends ConsumerState<_ReportSheet> {
                 ),
               ],
             ),
+          ),
+        ),
+      ),
     );
   }
 }

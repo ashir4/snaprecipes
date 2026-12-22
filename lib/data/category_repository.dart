@@ -108,50 +108,7 @@ class CategoryRepository {
     await _col.doc(id).delete();
   }
 
-  // ── Seed ──────────────────────────────────────────────────────────────────
-
-  /// Writes (set/merge) the default categories matching the existing enum ids.
-  /// Safe to call multiple times — existing documents are updated, not replaced.
-  Future<void> seedDefaultCategories() async {
-    final defaults = [
-      // ── Drinks ──────────────────────────────────────────────────────────
-      _seed(id: 'smoothie',   name: 'Smoothies',   emoji: '🥤', group: 'drinks', order: 1),
-      _seed(id: 'juice',      name: 'Juices',      emoji: '🍊', group: 'drinks', order: 2),
-      _seed(id: 'milkshake',  name: 'Milkshakes',  emoji: '🥛', group: 'drinks', order: 3),
-      _seed(id: 'lemonade',   name: 'Lemonades',   emoji: '🍋', group: 'drinks', order: 4),
-      // ── Food ────────────────────────────────────────────────────────────
-      _seed(id: 'cake',       name: 'Cakes',       emoji: '🎂', group: 'food',   order: 5),
-      _seed(id: 'dessert',    name: 'Desserts',    emoji: '🍨', group: 'food',   order: 6),
-      _seed(id: 'snack',      name: 'Snacks',      emoji: '🍿', group: 'food',   order: 7),
-      _seed(id: 'breakfast',  name: 'Breakfast',   emoji: '🥞', group: 'food',   order: 8),
-      _seed(id: 'quickMeal',  name: 'Quick Meals', emoji: '🍳', group: 'food',   order: 9),
-      _seed(id: 'healthy',    name: 'Healthy',     emoji: '🥗', group: 'food',   order: 10),
-    ];
-
-    final batch = _firestore.batch();
-    for (final cat in defaults) {
-      batch.set(_col.doc(cat.id), cat.toMap(), SetOptions(merge: true));
-    }
-    await batch.commit();
-  }
-
   // ── Helpers ───────────────────────────────────────────────────────────────
-
-  static CategoryModel _seed({
-    required String id,
-    required String name,
-    required String emoji,
-    required String group,
-    required int order,
-  }) =>
-      CategoryModel(
-        id: id,
-        name: name,
-        emoji: emoji,
-        group: group,
-        order: order,
-        createdAt: DateTime(2024, 1, 1),
-      );
 
   /// Converts a human name to a slug: lowercase letters, digits, hyphens only.
   static String _slugify(String input) => input

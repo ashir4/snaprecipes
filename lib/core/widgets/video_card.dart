@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../data/recipes_provider.dart';
 import '../../models/recipe.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_typography.dart';
 import 'app_network_image.dart';
+import 'new_badge.dart';
 
 /// Card for vertical 9:16 ASMR video preview with play button and bottom gradient.
-class VideoCard extends StatelessWidget {
+class VideoCard extends ConsumerWidget {
   final Recipe recipe;
   final VoidCallback onTap;
   final double width;
@@ -20,7 +23,9 @@ class VideoCard extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final isNew = ref.watch(isNewRecipeProvider(recipe));
+
     return Container(
       width: width,
       height: height,
@@ -45,8 +50,7 @@ class VideoCard extends StatelessWidget {
               children: [
                 // Thumbnail image
                 AppNetworkImage(
-                  imageUrl: recipe.imageUrl,
-                  youtubeVideoId: recipe.youtubeVideoId,
+                  imageUrl: recipe.displayImage,
                   fit: BoxFit.cover,
                 ),
 
@@ -70,6 +74,14 @@ class VideoCard extends StatelessWidget {
                     ),
                   ),
                 ),
+
+                // NEW Badge (top-left 10 px inset)
+                if (isNew)
+                  const Positioned(
+                    top: 10,
+                    left: 10,
+                    child: NewBadge(),
+                  ),
 
                 // Bottom gradient with recipe name
                 Positioned(
@@ -110,4 +122,3 @@ class VideoCard extends StatelessWidget {
     );
   }
 }
-

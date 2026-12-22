@@ -77,15 +77,17 @@ class SaveToCookbookBottomSheet extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final cookbooks = ref.watch(cookbooksProvider);
 
-    return Container(
-      decoration: const BoxDecoration(
-        color: AppColors.creamBackground,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
-      child: SafeArea(
-        top: false,
-        child: Column(
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+      child: Container(
+        decoration: const BoxDecoration(
+          color: AppColors.creamBackground,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        ),
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+        child: SafeArea(
+          top: false,
+          child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -106,10 +108,14 @@ class SaveToCookbookBottomSheet extends ConsumerWidget {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
-                  'Save to Cookbook',
-                  style: AppTypography.titleMedium.copyWith(
-                    fontWeight: FontWeight.w800,
+                Expanded(
+                  child: Text(
+                    'Save to Cookbook',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTypography.titleMedium.copyWith(
+                      fontWeight: FontWeight.w800,
+                    ),
                   ),
                 ),
                 IconButton(
@@ -147,11 +153,15 @@ class SaveToCookbookBottomSheet extends ConsumerWidget {
                         ),
                       ),
                       const SizedBox(width: 14),
-                      Text(
-                        'New Cookbook',
-                        style: AppTypography.labelLarge.copyWith(
-                          color: AppColors.sagePrimary,
-                          fontWeight: FontWeight.w700,
+                      Expanded(
+                        child: Text(
+                          'New Cookbook',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTypography.labelLarge.copyWith(
+                            color: AppColors.sagePrimary,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
                       ),
                     ],
@@ -174,7 +184,6 @@ class SaveToCookbookBottomSheet extends ConsumerWidget {
 
                   return Container(
                     decoration: BoxDecoration(
-                      color: AppColors.surfaceWhite,
                       borderRadius: BorderRadius.circular(16),
                       boxShadow: [
                         BoxShadow(
@@ -184,32 +193,38 @@ class SaveToCookbookBottomSheet extends ConsumerWidget {
                         ),
                       ],
                     ),
-                    child: CheckboxListTile(
-                      value: isInside,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                      activeColor: AppColors.sagePrimary,
-                      checkColor: Colors.white,
-                      title: Text(
-                        cookbook.name,
-                        style: AppTypography.titleSmall.copyWith(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w600,
+                    child: Material(
+                      color: AppColors.surfaceWhite,
+                      borderRadius: BorderRadius.circular(16),
+                      child: CheckboxListTile(
+                        value: isInside,
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                        activeColor: AppColors.sagePrimary,
+                        checkColor: Colors.white,
+                        title: Text(
+                          cookbook.name,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTypography.titleSmall.copyWith(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
-                      ),
-                      subtitle: Text(
-                        '${cookbook.recipeIds.length} recipe${cookbook.recipeIds.length == 1 ? '' : 's'}',
-                        style: AppTypography.bodySmall.copyWith(
-                          color: AppColors.textMuted,
-                          fontSize: 12,
+                        subtitle: Text(
+                          '${cookbook.recipeIds.length} recipe${cookbook.recipeIds.length == 1 ? '' : 's'}',
+                          style: AppTypography.bodySmall.copyWith(
+                            color: AppColors.textMuted,
+                            fontSize: 12,
+                          ),
                         ),
+                        onChanged: (checked) {
+                          if (checked == true) {
+                            ref.read(cookbooksProvider.notifier).addRecipeToCookbook(cookbook.id, recipeId);
+                          } else {
+                            ref.read(cookbooksProvider.notifier).removeRecipeFromCookbook(cookbook.id, recipeId);
+                          }
+                        },
                       ),
-                      onChanged: (checked) {
-                        if (checked == true) {
-                          ref.read(cookbooksProvider.notifier).addRecipeToCookbook(cookbook.id, recipeId);
-                        } else {
-                          ref.read(cookbooksProvider.notifier).removeRecipeFromCookbook(cookbook.id, recipeId);
-                        }
-                      },
                     ),
                   );
                 },
@@ -217,6 +232,7 @@ class SaveToCookbookBottomSheet extends ConsumerWidget {
             ),
           ],
         ),
+      ),
       ),
     );
   }

@@ -4,6 +4,8 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_typography.dart';
+import '../../core/utils/responsive.dart';
+import '../../core/widgets/app_snackbar.dart';
 import '../../core/widgets/app_network_image.dart';
 import '../../core/widgets/empty_state.dart';
 import '../../core/widgets/tag_chip.dart';
@@ -102,18 +104,14 @@ class CookbookDetailScreen extends ConsumerWidget {
   void _removeRecipe(BuildContext context, WidgetRef ref, String recipeId, String recipeName, String cookbookName) {
     ref.read(cookbooksProvider.notifier).removeRecipeFromCookbook(cookbookId, recipeId);
 
-    ScaffoldMessenger.of(context).hideCurrentSnackBar();
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('Removed "$recipeName" from $cookbookName'),
-        action: SnackBarAction(
-          label: 'Undo',
-          textColor: AppColors.sageLight,
-          onPressed: () {
-            ref.read(cookbooksProvider.notifier).addRecipeToCookbook(cookbookId, recipeId);
-          },
-        ),
-      ),
+    showAppSnackBar(
+      context,
+      'Removed "$recipeName" from $cookbookName',
+      type: AppSnackBarType.info,
+      actionLabel: 'Undo',
+      onAction: () {
+        ref.read(cookbooksProvider.notifier).addRecipeToCookbook(cookbookId, recipeId);
+      },
     );
   }
 
@@ -209,31 +207,45 @@ class CookbookDetailScreen extends ConsumerWidget {
             ),
         ],
       ),
-      body: recipes.isEmpty
-          ? const EmptyState(
-              icon: Icons.auto_stories_rounded,
-              title: 'This cookbook is empty',
-              message: 'Open any recipe and tap the bookmark icon to add it to this collection.',
-            )
-          : GridView.builder(
-              padding: const EdgeInsets.fromLTRB(20, 12, 20, 30),
-              physics: const BouncingScrollPhysics(),
-              itemCount: recipes.length,
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 2,
-                crossAxisSpacing: 14,
-                mainAxisSpacing: 14,
-                childAspectRatio: 0.82,
+      body: SafeArea(
+        top: false,
+        child: recipes.isEmpty
+            ? const EmptyState(
+                icon: Icons.auto_stories_rounded,
+                title: 'This cookbook is empty',
+                message: 'Open any recipe and tap the bookmark icon to add it to this collection.',
+              )
+            : ResponsiveContent(
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final columns = gridColumnsForWidth(MediaQuery.sizeOf(context).width);
+                    return GridView.builder(
+                      padding: const EdgeInsets.fromLTRB(20, 12, 20, 30),
+                      physics: const BouncingScrollPhysics(),
+                      itemCount: recipes.length,
+                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: columns,
+                        crossAxisSpacing: 14,
+                        mainAxisSpacing: 14,
+                        mainAxisExtent: recipeGridMainAxisExtent(
+                          context,
+                          columns: columns,
+                          contentWidth: constraints.maxWidth,
+                        ),
+                      ),
+                      itemBuilder: (context, index) {
+                        final recipe = recipes[index];
+                        return _CookbookRecipeItem(
+                          recipe: recipe,
+                          onTap: () => context.push('/recipe/${recipe.id}'),
+                          onRemove: () => _removeRecipe(context, ref, recipe.id, recipe.name, cookbook.name),
+                        );
+                      },
+                    );
+                  },
+                ),
               ),
-              itemBuilder: (context, index) {
-                final recipe = recipes[index];
-                return _CookbookRecipeItem(
-                  recipe: recipe,
-                  onTap: () => context.push('/recipe/${recipe.id}'),
-                  onRemove: () => _removeRecipe(context, ref, recipe.id, recipe.name, cookbook.name),
-                );
-              },
-            ),
+      ),
     );
   }
 }
@@ -280,30 +292,48 @@ class _CookbookRecipeItem extends ConsumerWidget {
                   children: [
                     ClipRRect(
                       borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
-                      child: AppNetworkImage(
-                        imageUrl: recipe.imageUrl,
-                        youtubeVideoId: recipe.youtubeVideoId,
+                      child: RecipeImage(
+                        recipe: recipe,
                         fit: BoxFit.cover,
                       ),
                     ),
                     Positioned(
-                      top: 8,
-                      right: 8,
-                      child: Container(
-                        decoration: BoxDecoration(
-                          color: Colors.white.withAlpha(220),
-                          shape: BoxShape.circle,
-                        ),
-                        child: IconButton(
-                          padding: EdgeInsets.zero,
-                          constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-                          icon: const Icon(
-                            Icons.remove_circle_outline_rounded,
-                            color: AppColors.textMuted,
-                            size: 18,
+                      top: 2,
+                      right: 2,
+                      child: Tooltip(
+                        message: 'Remove from cookbook',
+                        child: Material(
+                          color: Colors.transparent,
+                          child: InkWell(
+                            onTap: onRemove,
+                            customBorder: const CircleBorder(),
+                            child: SizedBox(
+                              width: 44,
+                              height: 44,
+                              child: Center(
+                                child: Container(
+                                  width: 32,
+                                  height: 32,
+                                  decoration: BoxDecoration(
+                                    color: Colors.white.withAlpha(230),
+                                    shape: BoxShape.circle,
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: Colors.black.withAlpha(25),
+                                        blurRadius: 6,
+                                        offset: const Offset(0, 2),
+                                      ),
+                                    ],
+                                  ),
+                                  child: const Icon(
+                                    Icons.remove_rounded,
+                                    color: AppColors.textSecondary,
+                                    size: 18,
+                                  ),
+                                ),
+                              ),
+                            ),
                           ),
-                          tooltip: 'Remove from cookbook',
-                          onPressed: onRemove,
                         ),
                       ),
                     ),
@@ -330,16 +360,22 @@ class _CookbookRecipeItem extends ConsumerWidget {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        TagChip(
-                          label: '${categoryModel.emoji} ${categoryModel.name}',
-                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        Flexible(
+                          child: TagChip(
+                            label: '${categoryModel.emoji} ${categoryModel.name}',
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          ),
                         ),
+                        const SizedBox(width: 6),
                         Row(
+                          mainAxisSize: MainAxisSize.min,
                           children: [
                             const Icon(Icons.access_time_rounded, size: 11, color: AppColors.textMuted),
                             const SizedBox(width: 3),
                             Text(
                               recipe.prepTimeFormatted,
+                              maxLines: 1,
+                              softWrap: false,
                               style: AppTypography.labelSmall.copyWith(
                                 fontSize: 10,
                                 color: AppColors.textMuted,

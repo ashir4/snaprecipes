@@ -1,29 +1,15 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import '../../models/recipe.dart';
 import '../theme/app_colors.dart';
-
-/// Returns the best available image URL for a recipe:
-///   1. imageUrl if non-empty
-///   2. YouTube HQ thumbnail if youtubeVideoId is non-empty
-///   3. null (caller should show placeholder)
-String? resolveRecipeImageUrl({
-  required String imageUrl,
-  required String? youtubeVideoId,
-}) {
-  if (imageUrl.isNotEmpty) return imageUrl;
-  if (youtubeVideoId != null && youtubeVideoId.isNotEmpty) {
-    return 'https://img.youtube.com/vi/$youtubeVideoId/hqdefault.jpg';
-  }
-  return null;
-}
 
 /// Reusable cached network image with a soft placeholder and graceful fallback.
 ///
-/// Pass [imageUrl] and optionally [youtubeVideoId]. If [imageUrl] is empty but
-/// [youtubeVideoId] is set, the YouTube HQ thumbnail is used automatically.
-/// If neither is available a soft-green icon placeholder is shown.
+/// Accepts an optional [imageUrl] (e.g. from `recipe.displayImage`).
+/// If [imageUrl] is empty or null but [youtubeVideoId] is set, falls back to YouTube thumbnail.
+/// If no image is available, displays a soft placeholder.
 class AppNetworkImage extends StatelessWidget {
-  final String imageUrl;
+  final String? imageUrl;
   final String? youtubeVideoId;
   final double? width;
   final double? height;
@@ -42,14 +28,16 @@ class AppNetworkImage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final url = resolveRecipeImageUrl(
-      imageUrl: imageUrl,
-      youtubeVideoId: youtubeVideoId,
-    );
+    String? url = imageUrl?.trim();
+    if (url != null && url.isEmpty) url = null;
+
+    if (url == null && youtubeVideoId != null && youtubeVideoId!.trim().isNotEmpty) {
+      url = 'https://img.youtube.com/vi/${youtubeVideoId!.trim()}/hqdefault.jpg';
+    }
 
     Widget image;
 
-    if (url != null) {
+    if (url != null && url.isNotEmpty) {
       image = CachedNetworkImage(
         imageUrl: url,
         width: width,
@@ -89,6 +77,38 @@ class _Placeholder extends StatelessWidget {
           size: 28,
         ),
       ),
+    );
+  }
+}
+
+/// Shared widget for displaying a recipe's cover image across cards, collages,
+/// and lists. Reuses [Recipe.displayImage] (copied thumbnailUrl → Bunny video
+/// thumbnail → imageUrl → YouTube thumbnail) and shows the placeholder only
+/// while loading, on error, or when the recipe has no image.
+class RecipeImage extends StatelessWidget {
+  final Recipe recipe;
+  final double? width;
+  final double? height;
+  final BoxFit fit;
+  final BorderRadius? borderRadius;
+
+  const RecipeImage({
+    super.key,
+    required this.recipe,
+    this.width,
+    this.height,
+    this.fit = BoxFit.cover,
+    this.borderRadius,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return AppNetworkImage(
+      imageUrl: recipe.displayImage,
+      width: width,
+      height: height,
+      fit: fit,
+      borderRadius: borderRadius,
     );
   }
 }

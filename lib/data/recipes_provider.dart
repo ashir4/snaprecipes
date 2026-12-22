@@ -1,5 +1,10 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import '../core/widgets/app_snackbar.dart';
+import '../features/recipe_detail/widgets/save_to_cookbook_bottom_sheet.dart';
 import '../models/cookbook.dart';
 import '../models/recipe.dart';
 import 'local_storage_service.dart';
@@ -48,12 +53,28 @@ final recipeByIdProvider = Provider.family<Recipe?, String>((ref, id) {
 // Derived synchronous providers (all safe — they consume the async value)
 // ---------------------------------------------------------------------------
 
-/// Recipes sorted by shortest prep time.
+/// Recipes with Easy difficulty, sorted by shortest prep time first, then newest.
 final quickAndEasyRecipesProvider = Provider<List<Recipe>>((ref) {
   final async = ref.watch(recipesProvider);
   return async.maybeWhen(
-    data: (recipes) =>
-        [...recipes]..sort((a, b) => a.prepTimeMinutes.compareTo(b.prepTimeMinutes)),
+    data: (recipes) {
+      final easyRecipes =
+          recipes.where((r) => r.difficulty == RecipeDifficulty.easy).toList();
+
+      easyRecipes.sort((a, b) {
+        final prepCompare = a.prepTimeMinutes.compareTo(b.prepTimeMinutes);
+        if (prepCompare != 0) return prepCompare;
+
+        final dateA = a.createdAt;
+        final dateB = b.createdAt;
+        if (dateA != null && dateB != null) {
+          return dateB.compareTo(dateA); // Newest first
+        }
+        return 0;
+      });
+
+      return easyRecipes;
+    },
     orElse: () => [],
   );
 });
@@ -239,7 +260,7 @@ class NotesNotifier extends StateNotifier<Map<String, String>> {
 
   NotesNotifier(this._storage) : super(_storage.loadNotes());
 
-  void setNote(String recipeId, String noteText) {
+  Future<void> setNote(String recipeId, String noteText) async {
     final updated = Map<String, String>.from(state);
     final trimmed = noteText.trim();
     if (trimmed.isEmpty) {
@@ -248,15 +269,32 @@ class NotesNotifier extends StateNotifier<Map<String, String>> {
       updated[recipeId] = trimmed;
     }
     state = updated;
-    _storage.saveNotes(updated);
+    await _storage.saveNotes(updated);
   }
 
-  void removeNote(String recipeId) {
+  Future<void> removeNote(String recipeId) async {
     if (state.containsKey(recipeId)) {
       final updated = Map<String, String>.from(state)..remove(recipeId);
       state = updated;
-      _storage.saveNotes(updated);
+      await _storage.saveNotes(updated);
     }
+  }
+
+  /// Restores [noteText] for [recipeId] at its exact previous map [index]
+  /// so Undo returns the note card to the same position in My Notes.
+  Future<void> restoreNoteAt(String recipeId, String noteText, int index) async {
+    final trimmed = noteText.trim();
+    if (trimmed.isEmpty) return;
+
+    final entries = state.entries
+        .where((e) => e.key != recipeId)
+        .toList();
+    final insertAt = index.clamp(0, entries.length);
+    entries.insert(insertAt, MapEntry(recipeId, trimmed));
+
+    final restored = Map<String, String>.fromEntries(entries);
+    state = restored;
+    await _storage.saveNotes(restored);
   }
 }
 
@@ -281,6 +319,12 @@ final allSavedRecipeIdsProvider = Provider<Set<String>>((ref) {
   return allIds;
 });
 
+/// Single source of truth for whether a recipe is saved in ANY cookbook (Favorites or custom).
+final isRecipeSavedProvider = Provider.family<bool, String>((ref, recipeId) {
+  final savedIds = ref.watch(allSavedRecipeIdsProvider);
+  return savedIds.contains(recipeId);
+});
+
 /// Saved recipes that still exist in Firestore (missing ones are skipped).
 final allSavedRecipesProvider = Provider<List<Recipe>>((ref) {
   final savedIds = ref.watch(allSavedRecipeIdsProvider);
@@ -300,4 +344,101 @@ final favoriteRecipesProvider = Provider<List<Recipe>>((ref) {
         recipes.where((r) => favoriteIds.contains(r.id)).toList(),
     orElse: () => [],
   );
+});
+
+/// Handles unified tap behavior for any heart button in the app.
+/// - Outlined heart -> Adds to Favorites, plays haptic, shows "Saved to Favorites" with "Change" action.
+/// - Filled heart (ONLY in Favorites) -> Removes from Favorites, shows "Removed from Favorites" with "Undo" action.
+/// - Filled heart (in custom cookbook) -> Opens "Save to cookbook" sheet with current cookbooks checked.
+void handleHeartTap(BuildContext context, WidgetRef ref, String recipeId) {
+  HapticFeedback.selectionClick();
+
+  final isSaved = ref.read(isRecipeSavedProvider(recipeId));
+  final cookbooks = ref.read(cookbooksProvider);
+  final customCookbooksWithRecipe =
+      cookbooks.where((c) => !c.isDefault && c.recipeIds.contains(recipeId)).toList();
+
+  if (!isSaved) {
+    ref.read(favoriteRecipeIdsProvider.notifier).addFavorite(recipeId);
+    showAppSnackBar(
+      context,
+      'Saved to Favorites',
+      type: AppSnackBarType.info,
+      actionLabel: 'Change',
+      onAction: () {
+        showModalBottomSheet(
+          context: context,
+          isScrollControlled: true,
+          backgroundColor: Colors.transparent,
+          builder: (_) => SaveToCookbookBottomSheet(recipeId: recipeId),
+        );
+      },
+    );
+  } else if (customCookbooksWithRecipe.isEmpty) {
+    ref.read(favoriteRecipeIdsProvider.notifier).removeFavorite(recipeId);
+    showAppSnackBar(
+      context,
+      'Removed from Favorites',
+      type: AppSnackBarType.info,
+      actionLabel: 'Undo',
+      onAction: () {
+        ref.read(favoriteRecipeIdsProvider.notifier).addFavorite(recipeId);
+      },
+    );
+  } else {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => SaveToCookbookBottomSheet(recipeId: recipeId),
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Seen Recipes & NEW Badge logic
+// ---------------------------------------------------------------------------
+
+class SeenRecipesNotifier extends StateNotifier<Set<String>> {
+  final LocalStorageService _storage;
+  Map<String, int> _seenMap = {};
+
+  SeenRecipesNotifier(this._storage) : super({}) {
+    _load();
+  }
+
+  void _load() {
+    _seenMap = _storage.loadSeenRecipeMap();
+    state = _seenMap.keys.toSet();
+  }
+
+  void markSeen(String recipeId) {
+    if (recipeId.isEmpty) return;
+    final nowMs = DateTime.now().millisecondsSinceEpoch;
+    _seenMap[recipeId] = nowMs;
+    state = {..._seenMap.keys};
+    _storage.saveSeenRecipeMap(_seenMap);
+  }
+}
+
+final seenRecipeIdsProvider =
+    StateNotifierProvider<SeenRecipesNotifier, Set<String>>((ref) {
+  final storage = ref.watch(localStorageServiceProvider);
+  return SeenRecipesNotifier(storage);
+});
+
+/// Single source of truth for whether a recipe is "NEW".
+/// Rules:
+/// 1. [recipe.createdAt] is within the last 7 days.
+/// 2. User has not opened this recipe on this device.
+final isNewRecipeProvider = Provider.family<bool, Recipe>((ref, recipe) {
+  final createdAt = recipe.createdAt;
+  if (createdAt == null) return false;
+
+  final now = DateTime.now();
+  final difference = now.difference(createdAt);
+  if (difference.isNegative || difference.inDays.abs() > 7) return false;
+
+  final seenIds = ref.watch(seenRecipeIdsProvider);
+  return !seenIds.contains(recipe.id);
 });

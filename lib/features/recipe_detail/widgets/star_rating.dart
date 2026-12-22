@@ -21,27 +21,31 @@ class StarRating extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: List.generate(count, (i) {
-        final filled = rating >= i + 1;
-        final half = !filled && rating >= i + 0.5;
-        final icon = filled
-            ? Icons.star_rounded
-            : half
-                ? Icons.star_half_rounded
-                : Icons.star_border_rounded;
-        final color =
-            (filled || half) ? AppColors.starGold : AppColors.textMuted;
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: Alignment.centerLeft,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: List.generate(count, (i) {
+          final filled = rating >= i + 1;
+          final half = !filled && rating >= i + 0.5;
+          final icon = filled
+              ? Icons.star_rounded
+              : half
+                  ? Icons.star_half_rounded
+                  : Icons.star_border_rounded;
+          final color =
+              (filled || half) ? AppColors.starGold : AppColors.textMuted;
 
-        if (interactive) {
-          return GestureDetector(
-            onTap: () => onRatingChanged?.call(i + 1),
-            child: Icon(icon, size: size, color: color),
-          );
-        }
-        return Icon(icon, size: size, color: color);
-      }),
+          if (interactive) {
+            return GestureDetector(
+              onTap: () => onRatingChanged?.call(i + 1),
+              child: Icon(icon, size: size, color: color),
+            );
+          }
+          return Icon(icon, size: size, color: color);
+        }),
+      ),
     );
   }
 }

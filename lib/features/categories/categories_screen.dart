@@ -4,8 +4,10 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_typography.dart';
+import '../../core/utils/responsive.dart';
 import '../../core/widgets/category_card.dart';
 import '../../data/category_repository.dart';
+import '../auth/admin_provider.dart';
 
 /// Screen listing all available recipe categories.
 class CategoriesScreen extends ConsumerWidget {
@@ -14,6 +16,7 @@ class CategoriesScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final categoriesAsync = ref.watch(categoriesProvider);
+    final isAdmin = ref.watch(isAdminProvider);
 
     return Scaffold(
       backgroundColor: AppColors.creamBackground,
@@ -22,6 +25,14 @@ class CategoriesScreen extends ConsumerWidget {
         backgroundColor: AppColors.creamBackground,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
+        actions: [
+          if (isAdmin)
+            IconButton(
+              icon: const Icon(Icons.settings_outlined, color: AppColors.sagePrimary),
+              tooltip: 'Manage Categories',
+              onPressed: () => context.push('/admin/categories'),
+            ),
+        ],
       ),
       body: categoriesAsync.when(
         loading: () => const Center(
@@ -78,23 +89,38 @@ class CategoriesScreen extends ConsumerWidget {
             );
           }
 
-          return GridView.builder(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-            itemCount: categories.length,
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 2,
-              crossAxisSpacing: 14,
-              mainAxisSpacing: 14,
-              childAspectRatio: 1.15,
+          return SafeArea(
+            top: false,
+            child: ResponsiveContent(
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final columns =
+                      gridColumnsForWidth(MediaQuery.sizeOf(context).width);
+                  return GridView.builder(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                    itemCount: categories.length,
+                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: columns,
+                      crossAxisSpacing: 14,
+                      mainAxisSpacing: 14,
+                      mainAxisExtent: categoryGridMainAxisExtent(
+                        context,
+                        columns: columns,
+                        contentWidth: constraints.maxWidth,
+                      ),
+                    ),
+                    itemBuilder: (context, index) {
+                      final cat = categories[index];
+                      return CategoryCard(
+                        category: cat,
+                        index: index,
+                        onTap: () => context.push('/recipes?category=${cat.id}'),
+                      );
+                    },
+                  );
+                },
+              ),
             ),
-            itemBuilder: (context, index) {
-              final cat = categories[index];
-              return CategoryCard(
-                category: cat,
-                index: index,
-                onTap: () => context.push('/recipes?category=${cat.id}'),
-              );
-            },
           );
         },
       ),

@@ -10,18 +10,21 @@ class CookbookCard extends StatelessWidget {
   final Cookbook cookbook;
   final List<Recipe> recipes;
   final VoidCallback onTap;
+  final VoidCallback? onLongPress;
 
   const CookbookCard({
     super.key,
     required this.cookbook,
     required this.recipes,
     required this.onTap,
+    this.onLongPress,
   });
 
   @override
   Widget build(BuildContext context) {
-    // Collect images from the recipes inside this cookbook
-    final images = recipes.map((r) => r.imageUrl).take(3).toList();
+    // Collect up to 3 recipes that have a displayable image for the cover collage
+    final collageRecipes =
+        recipes.where((r) => r.displayImage != null).take(3).toList();
 
     return Container(
       decoration: BoxDecoration(
@@ -39,6 +42,7 @@ class CookbookCard extends StatelessWidget {
         color: Colors.transparent,
         child: InkWell(
           onTap: onTap,
+          onLongPress: onLongPress,
           borderRadius: BorderRadius.circular(20),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -47,7 +51,7 @@ class CookbookCard extends StatelessWidget {
               Expanded(
                 child: ClipRRect(
                   borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
-                  child: _buildCollage(images),
+                  child: _buildCollage(collageRecipes),
                 ),
               ),
 
@@ -98,55 +102,71 @@ class CookbookCard extends StatelessWidget {
     );
   }
 
-  Widget _buildCollage(List<String> images) {
-    if (images.isEmpty) {
+  Widget _buildCollage(List<Recipe> collageRecipes) {
+    if (cookbook.isDefault && recipes.isEmpty) {
       return Container(
-        color: AppColors.lightGreenChip.withAlpha(120),
-        child: Center(
-          child: Icon(
-            cookbook.isDefault ? Icons.favorite_rounded : Icons.auto_stories_rounded,
-            size: 38,
-            color: cookbook.isDefault ? AppColors.favoriteRed.withAlpha(180) : AppColors.sagePrimary,
-          ),
+        color: AppColors.favoriteRed.withAlpha(25),
+        child: const Center(
+          child: Text('❤️', style: TextStyle(fontSize: 44)),
         ),
       );
     }
 
-    if (images.length == 1) {
-      return AppNetworkImage(
-        imageUrl: images[0],
-        fit: BoxFit.cover,
+    if (collageRecipes.isEmpty) {
+      if (recipes.isNotEmpty) {
+        return SizedBox.expand(
+          child: RecipeImage(recipe: recipes.first, fit: BoxFit.cover),
+        );
+      }
+      return Container(
+        color: AppColors.lightGreenChip.withAlpha(120),
+        child: const Center(
+          child: Icon(Icons.auto_stories_rounded, size: 38, color: AppColors.sagePrimary),
+        ),
       );
     }
 
-    if (images.length == 2) {
+    if (collageRecipes.length == 1) {
+      return SizedBox.expand(
+        child: RecipeImage(
+          recipe: collageRecipes[0],
+          fit: BoxFit.cover,
+        ),
+      );
+    }
+
+    if (collageRecipes.length == 2) {
       return Row(
         children: [
           Expanded(
-            child: AppNetworkImage(
-              imageUrl: images[0],
-              fit: BoxFit.cover,
+            child: SizedBox.expand(
+              child: RecipeImage(
+                recipe: collageRecipes[0],
+                fit: BoxFit.cover,
+              ),
             ),
           ),
           const SizedBox(width: 2),
           Expanded(
-            child: AppNetworkImage(
-              imageUrl: images[1],
-              fit: BoxFit.cover,
+            child: SizedBox.expand(
+              child: RecipeImage(
+                recipe: collageRecipes[1],
+                fit: BoxFit.cover,
+              ),
             ),
           ),
         ],
       );
     }
 
-    // 3 images: One large on top, two small below
+    // 3+ recipes: One large on top, two small below
     return Column(
       children: [
         Expanded(
           flex: 6,
           child: SizedBox.expand(
-            child: AppNetworkImage(
-              imageUrl: images[0],
+            child: RecipeImage(
+              recipe: collageRecipes[0],
               fit: BoxFit.cover,
             ),
           ),
@@ -158,8 +178,8 @@ class CookbookCard extends StatelessWidget {
             children: [
               Expanded(
                 child: SizedBox.expand(
-                  child: AppNetworkImage(
-                    imageUrl: images[1],
+                  child: RecipeImage(
+                    recipe: collageRecipes[1],
                     fit: BoxFit.cover,
                   ),
                 ),
@@ -167,8 +187,8 @@ class CookbookCard extends StatelessWidget {
               const SizedBox(width: 2),
               Expanded(
                 child: SizedBox.expand(
-                  child: AppNetworkImage(
-                    imageUrl: images[2],
+                  child: RecipeImage(
+                    recipe: collageRecipes[2],
                     fit: BoxFit.cover,
                   ),
                 ),
@@ -180,4 +200,3 @@ class CookbookCard extends StatelessWidget {
     );
   }
 }
-

@@ -1,24 +1,7 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_sign_in/google_sign_in.dart';
-
-// ---------------------------------------------------------------------------
-// google_sign_in ^7.x API notes
-//
-// v7 is a full redesign:
-//   • No more GoogleSignIn() constructor — use GoogleSignIn.instance (singleton)
-//   • initialize() must be called once before any auth call (done in main.dart)
-//   • signIn() is gone → use authenticate()
-//   • accessToken moved to authorization; Firebase only needs idToken, which
-//     is still in GoogleSignInAuthentication.idToken
-//
-// serverClientId (if you ever need it):
-//   Firebase console → Project Settings → General → Your apps →
-//   pick the Web app entry (or Google Cloud Console → APIs & Services →
-//   Credentials → OAuth 2.0 client of type "Web application") → Client ID
-//   Pass it to GoogleSignIn.instance.initialize(serverClientId: '...')
-//   in main.dart, NOT here.
-// ---------------------------------------------------------------------------
 
 // ---------------------------------------------------------------------------
 // Riverpod providers
@@ -43,32 +26,152 @@ class AuthService {
 
   final FirebaseAuth _auth;
 
-  // Convenience getter — the singleton never changes.
   GoogleSignIn get _googleSignIn => GoogleSignIn.instance;
 
   // -------------------------------------------------------------------------
+  // Sign in with Email & Password
+  // -------------------------------------------------------------------------
+  Future<User?> signInWithEmail(String email, String password) async {
+    try {
+      final credential = await _auth.signInWithEmailAndPassword(
+        email: email.trim(),
+        password: password.trim(),
+      );
+      return credential.user;
+    } on FirebaseAuthException catch (e) {
+      throw AuthException(
+        code: e.code,
+        message: _friendlyMessage(e.code),
+        original: e,
+      );
+    } catch (e) {
+      throw AuthException(
+        code: 'unknown',
+        message: 'Sign-in failed. Please try again.',
+        original: e,
+      );
+    }
+  }
+
+  // -------------------------------------------------------------------------
+  // Sign up with Email & Password
+  // -------------------------------------------------------------------------
+  Future<User?> signUpWithEmail(String name, String email, String password) async {
+    try {
+      final credential = await _auth.createUserWithEmailAndPassword(
+        email: email.trim(),
+        password: password.trim(),
+      );
+      final user = credential.user;
+      if (user != null) {
+        final trimmedName = name.trim();
+        if (trimmedName.isNotEmpty) {
+          await user.updateDisplayName(trimmedName);
+        }
+
+        // Create Firestore document users/{uid}
+        try {
+          final docRef = FirebaseFirestore.instance.collection('users').doc(user.uid);
+          await docRef.set({
+            'displayName': trimmedName,
+            'email': email.trim(),
+            'createdAt': FieldValue.serverTimestamp(),
+          }, SetOptions(merge: true));
+        } catch (_) {}
+
+        // Send verification email
+        try {
+          await user.sendEmailVerification();
+        } catch (_) {}
+      }
+      return user;
+    } on FirebaseAuthException catch (e) {
+      throw AuthException(
+        code: e.code,
+        message: _friendlyMessage(e.code),
+        original: e,
+      );
+    } catch (e) {
+      throw AuthException(
+        code: 'unknown',
+        message: 'Registration failed. Please try again.',
+        original: e,
+      );
+    }
+  }
+
+  // -------------------------------------------------------------------------
+  // Send Password Reset Email
+  // -------------------------------------------------------------------------
+  Future<void> sendPasswordReset(String email) async {
+    try {
+      await _auth.sendPasswordResetEmail(email: email.trim());
+    } on FirebaseAuthException catch (e) {
+      throw AuthException(
+        code: e.code,
+        message: _friendlyMessage(e.code),
+        original: e,
+      );
+    } catch (e) {
+      throw AuthException(
+        code: 'unknown',
+        message: 'Could not send password reset email.',
+        original: e,
+      );
+    }
+  }
+
+  // -------------------------------------------------------------------------
+  // Send Email Verification
+  // -------------------------------------------------------------------------
+  Future<void> sendEmailVerification() async {
+    final user = _auth.currentUser;
+    if (user == null) return;
+    try {
+      await user.sendEmailVerification();
+    } catch (_) {}
+  }
+
+  // -------------------------------------------------------------------------
+  // Re-authenticate with Email
+  // -------------------------------------------------------------------------
+  Future<void> reauthenticateWithEmail(String password) async {
+    final user = _auth.currentUser;
+    if (user == null || user.email == null) return;
+    try {
+      final credential = EmailAuthProvider.credential(
+        email: user.email!,
+        password: password.trim(),
+      );
+      await user.reauthenticateWithCredential(credential);
+    } on FirebaseAuthException catch (e) {
+      throw AuthException(
+        code: e.code,
+        message: _friendlyMessage(e.code),
+        original: e,
+      );
+    } catch (e) {
+      throw AuthException(
+        code: 'unknown',
+        message: 'Re-authentication failed.',
+        original: e,
+      );
+    }
+  }
+
+  // -------------------------------------------------------------------------
   // Sign in with Google
-  //
-  // Returns the signed-in [User] on success.
-  // Returns `null` if the user cancelled the picker without signing in.
-  // Throws [AuthException] for Firebase / network errors — never crashes.
   // -------------------------------------------------------------------------
   Future<User?> signInWithGoogle() async {
     try {
-      // Trigger the Google account picker (v7 API).
-      // authenticate() throws if the user cancels — we catch that below.
       final GoogleSignInAccount googleUser =
           await _googleSignIn.authenticate();
 
-      // Obtain the ID token from the signed-in account.
-      // In v7 accessToken lives under authorizationClient; Firebase only
-      // needs the idToken so we don't need to call authorizationForScopes.
       final GoogleSignInAuthentication googleAuth =
-          await googleUser.authentication;
+          googleUser.authentication;
 
       final OAuthCredential credential = GoogleAuthProvider.credential(
         idToken: googleAuth.idToken,
-        // accessToken intentionally omitted — not needed for Firebase sign-in
       );
 
       final UserCredential userCredential =
@@ -82,9 +185,7 @@ class AuthService {
         original: e,
       );
     } catch (e) {
-      // Covers user-cancelled picker, network errors, platform exceptions.
       final msg = e.toString();
-      // "Sign in cancelled" / "access_denied" means the user pressed Back.
       if (_isCancellation(msg)) return null;
       throw AuthException(
         code: 'unknown',
@@ -95,31 +196,32 @@ class AuthService {
   }
 
   // -------------------------------------------------------------------------
-  // Sign out (Firebase + Google)
+  // Sign out
   // -------------------------------------------------------------------------
   Future<void> signOut() async {
     try {
       await _auth.signOut();
       await _googleSignIn.signOut();
-    } catch (_) {
-      // Best-effort: ignore errors during sign-out.
-    }
+    } catch (_) {}
   }
 
   // -------------------------------------------------------------------------
-  // Delete the Firebase account and revoke the Google token
-  //
-  // Sensitive operations require re-authentication; this method
-  // re-authenticates transparently before deleting.
+  // Delete account
   // -------------------------------------------------------------------------
   Future<void> deleteAccount() async {
     final user = _auth.currentUser;
     if (user == null) return;
 
+    final isGoogleUser = user.providerData.any((p) => p.providerId == 'google.com');
+
     try {
-      await _reauthenticateWithGoogle(user);
+      if (isGoogleUser) {
+        await _reauthenticateWithGoogle(user);
+      }
       await user.delete();
-      await _googleSignIn.signOut();
+      if (isGoogleUser) {
+        await _googleSignIn.signOut();
+      }
     } on FirebaseAuthException catch (e) {
       throw AuthException(
         code: e.code,
@@ -145,7 +247,7 @@ class AuthService {
     try {
       final GoogleSignInAccount googleUser = await _googleSignIn.authenticate();
       final GoogleSignInAuthentication googleAuth =
-          await googleUser.authentication;
+          googleUser.authentication;
 
       final OAuthCredential credential = GoogleAuthProvider.credential(
         idToken: googleAuth.idToken,
@@ -174,18 +276,28 @@ class AuthService {
 
   String _friendlyMessage(String code) {
     switch (code) {
-      case 'account-exists-with-different-credential':
-        return 'An account already exists with a different sign-in method.';
+      case 'invalid-email':
+        return 'Please enter a valid email address.';
       case 'invalid-credential':
-        return 'The sign-in credential is invalid or has expired.';
-      case 'user-disabled':
-        return 'This account has been disabled.';
+      case 'wrong-password':
+      case 'user-not-found':
+        return 'Wrong email or password.';
+      case 'email-already-in-use':
+        return 'An account already exists with this email.';
+      case 'weak-password':
+        return 'Password should be at least 6 characters.';
       case 'network-request-failed':
         return 'No internet connection. Please check your network.';
+      case 'too-many-requests':
+        return 'Too many attempts, try again later.';
+      case 'account-exists-with-different-credential':
+        return 'An account already exists with a different sign-in method.';
+      case 'user-disabled':
+        return 'This account has been disabled.';
       case 'requires-recent-login':
-        return 'Please sign in again to continue.';
+        return 'Please verify your password to continue.';
       case 'cancelled':
-        return 'Re-authentication was cancelled.';
+        return 'Action was cancelled.';
       default:
         return 'Authentication error ($code). Please try again.';
     }

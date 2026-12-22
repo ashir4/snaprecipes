@@ -1,208 +1,234 @@
 /// Maps common ingredient/food names to their best-matching emoji.
-/// Matching is case-insensitive and checks if the name *contains* the keyword.
-/// Returns '🥄' (spoon) if no match is found.
+/// Matching is case-insensitive, matches whole words, and prefers the longest keyword match.
+/// Returns '🥣' (bowl) if no match is found.
 abstract final class FoodEmoji {
   FoodEmoji._();
 
   /// Returns the best emoji for [ingredientName].
   static String forIngredient(String ingredientName) {
-    final lower = ingredientName.toLowerCase();
-    for (final entry in _map.entries) {
-      if (lower.contains(entry.key)) return entry.value;
-    }
-    return '🥄';
-  }
+    final lower = ingredientName.toLowerCase().trim();
+    if (lower.isEmpty) return '🥣';
 
-  /// Returns the best emoji for an equipment item.
-  static String forEquipment(String item) {
-    final lower = item.toLowerCase();
-    for (final entry in _equipmentMap.entries) {
-      if (lower.contains(entry.key)) return entry.value;
+    String? bestEmoji;
+    int maxMatchLength = -1;
+
+    for (final entry in _map.entries) {
+      final key = entry.key;
+      final pattern = RegExp(r'\b' + RegExp.escape(key) + r'\b', caseSensitive: false);
+      if (pattern.hasMatch(lower)) {
+        if (key.length > maxMatchLength) {
+          maxMatchLength = key.length;
+          bestEmoji = entry.value;
+        }
+      }
     }
-    return '🔧';
+
+    if (bestEmoji != null) return bestEmoji;
+
+    // Fallback: substring match with longest key if no whole-word match
+    for (final entry in _map.entries) {
+      final key = entry.key;
+      if (lower.contains(key)) {
+        if (key.length > maxMatchLength) {
+          maxMatchLength = key.length;
+          bestEmoji = entry.value;
+        }
+      }
+    }
+
+    return bestEmoji ?? '🥣';
   }
 
   static const Map<String, String> _map = {
-    // ── Fruits ──────────────────────────────────────────────────────────
-    'banana':       '🍌',
-    'strawberr':    '🍓',
-    'raspberry':    '🍓',
-    'blueberr':     '🫐',
-    'mango':        '🥭',
-    'papaya':       '🥭',
-    'apple':        '🍎',
-    'pomegranate':  '🍎',
-    'pear':         '🍐',
-    'lemon':        '🍋',
-    'lime':         '🍋',
-    'orange':       '🍊',
-    'grape':        '🍇',
-    'fig':          '🍇',
-    'watermelon':   '🍉',
-    'melon':        '🍈',
-    'pineapple':    '🍍',
-    'peach':        '🍑',
-    'apricot':      '🍑',
-    'plum':         '🍑',
-    'cherry':       '🍒',
-    'kiwi':         '🥝',
-    'coconut':      '🥥',
-    'avocado':      '🥑',
-    'date':         '🌴',
-    // ── Vegetables ──────────────────────────────────────────────────────
-    'tomato':       '🍅',
-    'carrot':       '🥕',
-    'broccoli':     '🥦',
-    'cauliflower':  '🥦',
-    'spinach':      '🥬',
-    'lettuce':      '🥗',
-    'celery':       '🥬',
-    'cucumber':     '🥒',
-    'zucchini':     '🥒',
-    'corn':         '🌽',
-    'onion':        '🧅',
-    'garlic':       '🧄',
-    'potato':       '🥔',
-    'sweet potato': '🍠',
-    'eggplant':     '🍆',
-    'mushroom':     '🍄',
-    'pumpkin':      '🎃',
-    'pea':          '🫛',
-    'chickpea':     '🫘',
-    'lentil':       '🫘',
-    'bean':         '🫘',
-    // ── Dairy & Eggs ────────────────────────────────────────────────────
-    'milk':         '🥛',
-    'cream':        '🥛',
-    'yogurt':       '🥛',
-    'tofu':         '🧆',
-    'butter':       '🧈',
-    'ghee':         '🧈',
-    'cheese':       '🧀',
-    'egg':          '🥚',
-    // ── Grains & Bread ──────────────────────────────────────────────────
-    'flour':        '🌾',
-    'wheat':        '🌾',
-    'oat':          '🌾',
-    'cereal':       '🌾',
-    'granola':      '🌾',
-    'quinoa':       '🌾',
-    'rice':         '🍚',
-    'bread':        '🍞',
-    'pasta':        '🍝',
-    'macaroni':     '🍝',
-    'spaghetti':    '🍝',
-    'noodle':       '🍜',
-    // ── Protein ─────────────────────────────────────────────────────────
-    'chicken':      '🍗',
-    'turkey':       '🦃',
-    'beef':         '🥩',
-    'lamb':         '🥩',
-    'mutton':       '🥩',
-    'pork':         '🥩',
-    'salmon':       '🐟',
-    'tuna':         '🐟',
-    'fish':         '🐟',
-    'shrimp':       '🦐',
-    'prawn':        '🦐',
-    // ── Nuts & Seeds ────────────────────────────────────────────────────
-    'peanut':       '🥜',
-    'almond':       '🌰',
-    'walnut':       '🌰',
-    'cashew':       '🌰',
-    'nut':          '🌰',
-    'sunflower':    '🌻',
-    'chia':         '🌱',
-    'flax':         '🌱',
-    'sesame':       '🌱',
-    'seed':         '🌱',
-    // ── Sweeteners & Dessert ────────────────────────────────────────────
-    'sugar':        '🍬',
-    'jaggery':      '🍯',
-    'honey':        '🍯',
-    'syrup':        '🍯',
-    'maple':        '🍁',
-    'chocolate':    '🍫',
-    'cocoa':        '🍫',
-    'caramel':      '🍮',
-    'vanilla':      '🌿',
-    'jam':          '🍓',
-    // ── Spices & Herbs ──────────────────────────────────────────────────
-    'salt':         '🧂',
-    'chilli':       '🌶️',
-    'chili':        '🌶️',
-    'pepper':       '🌶️',
-    'cinnamon':     '🪵',
-    'turmeric':     '🌿',
-    'ginger':       '🫚',
-    'cardamom':     '🌿',
-    'cumin':        '🌿',
-    'coriander':    '🌿',
-    'mint':         '🌿',
-    'basil':        '🌿',
-    'oregano':      '🌿',
-    'thyme':        '🌿',
-    'rosemary':     '🌿',
-    'parsley':      '🌿',
-    'bay leaf':     '🍃',
-    // ── Liquids & Oils ──────────────────────────────────────────────────
-    'water':        '💧',
-    'olive oil':    '🫒',
-    'oil':          '🫒',
-    'vinegar':      '🧪',
-    'coconut water':'🥥',
-    'juice':        '🥤',
-    'broth':        '🍵',
-    'stock':        '🍵',
-    'soy sauce':    '🫙',
-    'sauce':        '🥫',
-    // ── Drinks ──────────────────────────────────────────────────────────
-    'tea':          '🍵',
-    'matcha':       '🍵',
-    'coffee':       '☕',
-    'protein powder':'💪',
-    'whey':         '💪',
-    'ice':          '🧊',
-    // ── Pantry / Other ───────────────────────────────────────────────────
-    'baking powder':'🫙',
-    'baking soda':  '🫙',
-    'yeast':        '🫙',
-    'gelatin':      '🫙',
-    'corn starch':  '🌽',
-  };
+    // ── Multi-word Overrides ─────────────────────────────────────────────
+    'peanut butter':  '🥜',
+    'ice cream':      '🍨',
+    'condensed milk': '🥛',
+    'cocoa powder':   '🍫',
+    'green peas':     '🫛',
+    'sweet potato':   '🍠',
+    'baking powder':  '🫙',
+    'baking soda':    '🫙',
+    'olive oil':      '🫒',
+    'coconut water':  '🥥',
+    'soy sauce':      '🫙',
+    'protein powder': '💪',
+    'corn starch':    '🌽',
+    'bay leaf':       '🍃',
 
-  static const Map<String, String> _equipmentMap = {
-    'blender':        '🥤',
-    'juicer':         '🍊',
-    'food processor': '⚙️',
-    'mixer':          '🔀',
-    'oven':           '🔥',
-    'air fryer':      '💨',
-    'pressure cooker':'🫕',
-    'steamer':        '♨️',
-    'microwave':      '📡',
-    'toaster':        '🍞',
-    'pan':            '🍳',
-    'pot':            '🫕',
-    'bowl':           '🥣',
-    'knife':          '🔪',
-    'peeler':         '🔪',
-    'grater':         '🧀',
-    'whisk':          '🌀',
-    'spatula':        '🥄',
-    'spoon':          '🥄',
-    'tongs':          '🦀',
-    'strainer':       '🫙',
-    'colander':       '🫙',
-    'jar':            '🫙',
-    'cutting board':  '🪵',
-    'baking sheet':   '🫓',
-    'tray':           '🫓',
-    'muffin tin':     '🧁',
-    'cake tin':       '🎂',
-    'glass':          '🥛',
-    'cup':            '🥤',
-    'scale':          '⚖️',
-    'thermometer':    '🌡️',
+    // ── Fruits ──────────────────────────────────────────────────────────
+    'banana':         '🍌',
+    'bananas':        '🍌',
+    'strawberry':     '🍓',
+    'strawberries':   '🍓',
+    'raspberry':      '🍓',
+    'raspberries':    '🍓',
+    'blueberry':      '🫐',
+    'blueberries':    '🫐',
+    'mango':          '🥭',
+    'papaya':         '🥭',
+    'apple':          '🍎',
+    'apples':         '🍎',
+    'pomegranate':    '🍎',
+    'pear':           '🍐',
+    'lemon':          '🍋',
+    'lime':           '🍋',
+    'orange':         '🍊',
+    'grape':          '🍇',
+    'grapes':         '🍇',
+    'fig':            '🍇',
+    'watermelon':     '🍉',
+    'melon':          '🍈',
+    'pineapple':      '🍍',
+    'peach':          '🍑',
+    'apricot':        '🍑',
+    'plum':           '🍑',
+    'cherry':         '🍒',
+    'kiwi':           '🥝',
+    'coconut':        '🥥',
+    'avocado':        '🥑',
+    'date':           '🌴',
+    'dates':          '🌴',
+
+    // ── Vegetables ──────────────────────────────────────────────────────
+    'tomato':         '🍅',
+    'tomatoes':       '🍅',
+    'carrot':         '🥕',
+    'carrots':        '🥕',
+    'broccoli':       '🥦',
+    'cauliflower':    '🥦',
+    'spinach':        '🥬',
+    'lettuce':        '🥗',
+    'celery':         '🥬',
+    'cucumber':       '🥒',
+    'zucchini':       '🥒',
+    'corn':           '🌽',
+    'onion':          '🧅',
+    'onions':         '🧅',
+    'garlic':         '🧄',
+    'potato':         '🥔',
+    'potatoes':       '🥔',
+    'eggplant':       '🍆',
+    'mushroom':       '🍄',
+    'mushrooms':      '🍄',
+    'pumpkin':        '🎃',
+    'green pea':      '🫛',
+    'peas':           '🫛',
+    'pea':            '🫛',
+    'chickpea':       '🫘',
+    'chickpeas':      '🫘',
+    'lentil':         '🫘',
+    'lentils':        '🫘',
+    'bean':           '🫘',
+    'beans':          '🫘',
+
+    // ── Dairy & Eggs ────────────────────────────────────────────────────
+    'milk':           '🥛',
+    'cream':          '🥛',
+    'yogurt':         '🥛',
+    'tofu':           '🧆',
+    'butter':         '🧈',
+    'ghee':           '🧈',
+    'cheese':         '🧀',
+    'egg':            '🥚',
+    'eggs':           '🥚',
+
+    // ── Grains & Bread ──────────────────────────────────────────────────
+    'flour':          '🌾',
+    'wheat':          '🌾',
+    'oat':            '🌾',
+    'oats':           '🌾',
+    'cereal':         '🌾',
+    'granola':        '🌾',
+    'quinoa':         '🌾',
+    'rice':           '🍚',
+    'bread':          '🍞',
+    'pasta':          '🍝',
+    'macaroni':       '🍝',
+    'spaghetti':      '🍝',
+    'noodle':         '🍜',
+    'noodles':        '🍜',
+
+    // ── Protein ─────────────────────────────────────────────────────────
+    'chicken':        '🍗',
+    'turkey':         '🦃',
+    'beef':           '🥩',
+    'lamb':           '🥩',
+    'mutton':         '🥩',
+    'pork':           '🥩',
+    'salmon':         '🐟',
+    'tuna':           '🐟',
+    'fish':           '🐟',
+    'shrimp':         '🦐',
+    'prawn':          '🦐',
+    'prawns':         '🦐',
+
+    // ── Nuts & Seeds ────────────────────────────────────────────────────
+    'peanut':         '🥜',
+    'peanuts':        '🥜',
+    'almond':         '🌰',
+    'almonds':        '🌰',
+    'walnut':         '🌰',
+    'walnuts':        '🌰',
+    'cashew':         '🌰',
+    'cashews':        '🌰',
+    'nut':            '🌰',
+    'nuts':           '🌰',
+    'sunflower':      '🌻',
+    'chia':           '🌱',
+    'flax':           '🌱',
+    'sesame':         '🌱',
+    'seed':           '🌱',
+    'seeds':          '🌱',
+
+    // ── Sweeteners & Dessert ────────────────────────────────────────────
+    'sugar':          '🍬',
+    'jaggery':        '🍯',
+    'honey':          '🍯',
+    'syrup':          '🍯',
+    'maple':          '🍁',
+    'chocolate':      '🍫',
+    'cocoa':          '🍫',
+    'caramel':        '🍮',
+    'vanilla':        '🌿',
+    'jam':            '🍓',
+
+    // ── Spices & Herbs ──────────────────────────────────────────────────
+    'salt':           '🧂',
+    'chilli':         '🌶️',
+    'chili':          '🌶️',
+    'pepper':         '🌶️',
+    'cinnamon':       '🪵',
+    'turmeric':       '🌿',
+    'ginger':         '🫚',
+    'cardamom':       '🌿',
+    'cumin':          '🌿',
+    'coriander':      '🌿',
+    'mint':           '🌿',
+    'basil':          '🌿',
+    'oregano':        '🌿',
+    'thyme':          '🌿',
+    'rosemary':       '🌿',
+    'parsley':        '🌿',
+
+    // ── Liquids & Oils ──────────────────────────────────────────────────
+    'water':          '💧',
+    'oil':            '🫒',
+    'vinegar':        '🧪',
+    'juice':          '🥤',
+    'broth':          '🍵',
+    'stock':          '🍵',
+    'sauce':          '🥫',
+
+    // ── Drinks ──────────────────────────────────────────────────────────
+    'tea':            '🍵',
+    'matcha':         '🍵',
+    'coffee':         '☕',
+    'whey':           '💪',
+    'ice':            '🧊',
+
+    // ── Pantry / Other ───────────────────────────────────────────────────
+    'yeast':          '🫙',
+    'gelatin':        '🫙',
   };
 }

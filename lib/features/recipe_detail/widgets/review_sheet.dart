@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_typography.dart';
+import '../../../core/widgets/app_snackbar.dart';
 import '../../../data/review_repository.dart';
 import '../../../models/review.dart';
 import 'star_rating.dart';
@@ -129,16 +130,10 @@ class _ReviewSheetState extends ConsumerState<ReviewSheet> {
   }
 
   void _snack(String msg, {bool isError = false}) {
-    // Use root scaffold messenger so the snack appears after the sheet pops.
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(msg),
-        backgroundColor:
-            isError ? Colors.red.shade700 : AppColors.sagePrimary,
-        behavior: SnackBarBehavior.floating,
-        shape:
-            RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      ),
+    showAppSnackBar(
+      context,
+      msg,
+      type: isError ? AppSnackBarType.error : AppSnackBarType.info,
     );
   }
 
@@ -204,19 +199,27 @@ class _ReviewSheetState extends ConsumerState<ReviewSheet> {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Row(
-                    children: [
-                      const Icon(Icons.restaurant_rounded,
-                          size: 18, color: AppColors.sagePrimary),
-                      const SizedBox(width: 10),
-                      Text('I made this recipe',
-                          style: AppTypography.labelLarge),
-                    ],
+                  Expanded(
+                    child: Row(
+                      children: [
+                        const Icon(Icons.restaurant_rounded,
+                            size: 18, color: AppColors.sagePrimary),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            'I made this recipe',
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTypography.labelLarge,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                   Switch(
                     value: _madeIt,
                     onChanged: (v) => setState(() => _madeIt = v),
-                    activeColor: AppColors.sagePrimary,
+                    activeThumbColor: AppColors.sagePrimary,
                   ),
                 ],
               ),

@@ -5,14 +5,11 @@ import 'package:go_router/go_router.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../data/review_repository.dart';
-import '../../../features/auth/auth_service.dart';
-import '../../../models/review.dart';
-import 'review_card.dart';
-import 'review_sheet.dart';
 import 'star_rating.dart';
 
-/// Full reviews section: summary header, write/edit button, and review list.
-/// Placed below Instructions in RecipeDetailScreen.
+/// Compact Reviews Section placed on RecipeDetailScreen.
+/// Shows ONLY the "Reviews" title and ONE summary card (or empty card).
+/// Renders NO individual review cards here.
 class ReviewsSection extends ConsumerWidget {
   final String recipeId;
 
@@ -20,85 +17,199 @@ class ReviewsSection extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final authAsync = ref.watch(authStateProvider);
-    final signedIn = authAsync.valueOrNull != null;
-
     final reviewsAsync = ref.watch(reviewsProvider(recipeId));
     final summary = ref.watch(ratingSummaryProvider(recipeId));
-    final myReview = ref.watch(myReviewProvider(recipeId));
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // ── Section header ────────────────────────────────────────────────
-        Row(
-          children: [
-            Text(
-              'Reviews',
-              style: AppTypography.titleMedium.copyWith(fontSize: 18),
-            ),
-            const Spacer(),
-            // Write / Edit button
-            _WriteButton(
-              signedIn: signedIn,
-              myReview: myReview,
-              recipeId: recipeId,
-              ref: ref,
-              context: context,
-            ),
-          ],
+        // Title: "Reviews"
+        Text(
+          'Reviews',
+          style: AppTypography.titleMedium.copyWith(
+            fontSize: 18,
+            fontWeight: FontWeight.bold,
+          ),
         ),
 
-        const SizedBox(height: 14),
+        const SizedBox(height: 12),
 
-        // ── Rating summary ────────────────────────────────────────────────
-        _RatingSummaryCard(summary: summary),
-
-        const SizedBox(height: 16),
-
-        // ── Review list ───────────────────────────────────────────────────
         reviewsAsync.when(
           loading: () => const Center(
             child: Padding(
-              padding: EdgeInsets.symmetric(vertical: 24),
-              child:
-                  CircularProgressIndicator(color: AppColors.sagePrimary),
+              padding: EdgeInsets.symmetric(vertical: 16),
+              child: CircularProgressIndicator(color: AppColors.sagePrimary),
             ),
           ),
-          error: (e, _) => _ErrorBanner(message: e.toString()),
+          error: (_, __) => const SizedBox.shrink(),
           data: (reviews) {
+            // When NO reviews: compact non-tappable empty card
             if (reviews.isEmpty) {
-              return _EmptyReviews(
-                signedIn: signedIn,
-                recipeId: recipeId,
+              return Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+                decoration: BoxDecoration(
+                  color: AppColors.surfaceWhite,
+                  borderRadius: BorderRadius.circular(20),
+                  boxShadow: [
+                    BoxShadow(
+                      color: AppColors.darkForestGreen.withAlpha(8),
+                      blurRadius: 10,
+                      offset: const Offset(0, 3),
+                    ),
+                  ],
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: const BoxDecoration(
+                        color: AppColors.lightGreenChip,
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(
+                        Icons.rate_review_outlined,
+                        size: 20,
+                        color: AppColors.sagePrimary,
+                      ),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'No reviews yet',
+                            style: AppTypography.titleSmall.copyWith(
+                              fontWeight: FontWeight.bold,
+                              color: AppColors.darkForestGreen,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            'Be the first to share how it turned out',
+                            style: AppTypography.bodySmall.copyWith(
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
               );
             }
 
-            final uid = authAsync.valueOrNull?.uid;
+            // When reviews exist: ONE tappable summary card
+            return Container(
+              decoration: BoxDecoration(
+                color: AppColors.surfaceWhite,
+                borderRadius: BorderRadius.circular(20),
+                boxShadow: [
+                  BoxShadow(
+                    color: AppColors.darkForestGreen.withAlpha(8),
+                    blurRadius: 10,
+                    offset: const Offset(0, 3),
+                  ),
+                ],
+              ),
+              child: Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  onTap: () => context.push('/recipe/$recipeId/reviews'),
+                  borderRadius: BorderRadius.circular(20),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                    child: LayoutBuilder(
+                      builder: (context, constraints) {
+                        final seeAllWidget = Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              'See all',
+                              maxLines: 1,
+                              softWrap: false,
+                              style: AppTypography.labelMedium.copyWith(
+                                color: AppColors.sagePrimary,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            const Icon(
+                              Icons.chevron_right_rounded,
+                              color: AppColors.sagePrimary,
+                              size: 20,
+                            ),
+                          ],
+                        );
 
-            // Sort: own review first, rest by createdAt desc (already ordered)
-            final sorted = [...reviews];
-            if (uid != null) {
-              sorted.sort((a, b) {
-                if (a.userId == uid) return -1;
-                if (b.userId == uid) return 1;
-                return 0;
-              });
-            }
+                        final scoreAndStars = Row(
+                          children: [
+                            Text(
+                              summary.averageRating.toStringAsFixed(1),
+                              style: AppTypography.displayMedium.copyWith(
+                                fontSize: 38,
+                                fontWeight: FontWeight.w800,
+                                color: AppColors.darkForestGreen,
+                                height: 1.0,
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    alignment: Alignment.centerLeft,
+                                    child: StarRating(
+                                      rating: summary.averageRating,
+                                      size: 20,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    'Based on ${summary.reviewCount} ${summary.reviewCount == 1 ? 'review' : 'reviews'}',
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: AppTypography.bodySmall.copyWith(
+                                      color: AppColors.textSecondary,
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        );
 
-            return ListView.separated(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              itemCount: sorted.length,
-              separatorBuilder: (_, __) => const SizedBox(height: 10),
-              itemBuilder: (ctx, i) {
-                final r = sorted[i];
-                return ReviewCard(
-                  review: r,
-                  recipeId: recipeId,
-                  isOwnReview: uid != null && r.userId == uid,
-                );
-              },
+                        final textScale = MediaQuery.textScalerOf(context).scale(1.0);
+                        if (constraints.maxWidth < 290 * textScale) {
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              scoreAndStars,
+                              const SizedBox(height: 8),
+                              Align(
+                                alignment: Alignment.centerRight,
+                                child: seeAllWidget,
+                              ),
+                            ],
+                          );
+                        }
+
+                        return Row(
+                          children: [
+                            Expanded(child: scoreAndStars),
+                            const SizedBox(width: 8),
+                            seeAllWidget,
+                          ],
+                        );
+                      },
+                    ),
+                  ),
+                ),
+              ),
             );
           },
         ),
@@ -106,215 +217,3 @@ class ReviewsSection extends ConsumerWidget {
     );
   }
 }
-
-// ── Write / Edit button ───────────────────────────────────────────────────────
-
-class _WriteButton extends StatelessWidget {
-  final bool signedIn;
-  final Review? myReview;
-  final String recipeId;
-  final WidgetRef ref;
-  final BuildContext context;
-
-  const _WriteButton({
-    required this.signedIn,
-    required this.myReview,
-    required this.recipeId,
-    required this.ref,
-    required this.context,
-  });
-
-  @override
-  Widget build(BuildContext _) {
-    if (!signedIn) {
-      return TextButton.icon(
-        onPressed: () => context.go('/profile'),
-        icon: const Icon(Icons.login_rounded,
-            size: 16, color: AppColors.sagePrimary),
-        label: Text(
-          'Sign in to review',
-          style: AppTypography.labelMedium
-              .copyWith(color: AppColors.sagePrimary),
-        ),
-        style: TextButton.styleFrom(
-          padding:
-              const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        ),
-      );
-    }
-
-    final label = myReview == null ? 'Write a review' : 'Edit your review';
-    return TextButton.icon(
-      onPressed: () => showModalBottomSheet(
-        context: context,
-        isScrollControlled: true,
-        backgroundColor: Colors.transparent,
-        builder: (_) =>
-            ReviewSheet(recipeId: recipeId, existing: myReview),
-      ),
-      icon: Icon(
-        myReview == null
-            ? Icons.rate_review_rounded
-            : Icons.edit_rounded,
-        size: 16,
-        color: AppColors.sagePrimary,
-      ),
-      label: Text(
-        label,
-        style: AppTypography.labelMedium
-            .copyWith(color: AppColors.sagePrimary),
-      ),
-      style: TextButton.styleFrom(
-        padding:
-            const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-      ),
-    );
-  }
-}
-
-// ── Rating summary card ───────────────────────────────────────────────────────
-
-class _RatingSummaryCard extends StatelessWidget {
-  final RatingSummary summary;
-
-  const _RatingSummaryCard({required this.summary});
-
-  @override
-  Widget build(BuildContext context) {
-    final hasRatings = summary.reviewCount > 0;
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-      decoration: BoxDecoration(
-        color: AppColors.surfaceWhite,
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.darkForestGreen.withAlpha(8),
-            blurRadius: 10,
-            offset: const Offset(0, 3),
-          ),
-        ],
-      ),
-      child: Row(
-        children: [
-          // Large average number
-          Text(
-            hasRatings
-                ? summary.averageRating.toStringAsFixed(1)
-                : '—',
-            style: AppTypography.displayMedium.copyWith(
-              fontSize: 42,
-              fontWeight: FontWeight.w800,
-              color: AppColors.darkForestGreen,
-              height: 1.0,
-            ),
-          ),
-          const SizedBox(width: 14),
-
-          // Stars + count
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              StarRating(
-                rating:
-                    hasRatings ? summary.averageRating : 0.0,
-                size: 22,
-              ),
-              const SizedBox(height: 4),
-              Text(
-                hasRatings
-                    ? '${summary.reviewCount} ${summary.reviewCount == 1 ? 'review' : 'reviews'}'
-                    : 'No reviews yet',
-                style: AppTypography.bodySmall.copyWith(
-                  color: AppColors.textSecondary,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-// ── Empty state ───────────────────────────────────────────────────────────────
-
-class _EmptyReviews extends StatelessWidget {
-  final bool signedIn;
-  final String recipeId;
-
-  const _EmptyReviews({required this.signedIn, required this.recipeId});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 16),
-      decoration: BoxDecoration(
-        color: AppColors.lightGreenChip.withAlpha(80),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.borderLight),
-      ),
-      child: Column(
-        children: [
-          const Icon(Icons.rate_review_outlined,
-              size: 36, color: AppColors.sageLight),
-          const SizedBox(height: 10),
-          Text(
-            'No reviews yet.',
-            style: AppTypography.labelLarge
-                .copyWith(color: AppColors.darkForestGreen),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            signedIn
-                ? 'Be the first to leave a review!'
-                : 'Sign in to be the first!',
-            style: AppTypography.bodySmall,
-            textAlign: TextAlign.center,
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-// ── Error banner ──────────────────────────────────────────────────────────────
-
-class _ErrorBanner extends StatelessWidget {
-  final String message;
-
-  const _ErrorBanner({required this.message});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: Colors.red.shade50,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: Colors.red.shade200),
-      ),
-      child: Row(
-        children: [
-          Icon(Icons.error_outline_rounded,
-              color: Colors.red.shade600, size: 18),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              'Could not load reviews.',
-              style: AppTypography.bodySmall
-                  .copyWith(color: Colors.red.shade700),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-

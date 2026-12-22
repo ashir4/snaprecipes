@@ -1,26 +1,25 @@
 import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/cookbook.dart';
-import 'dummy_recipes.dart';
 
 /// Service managing device persistence using SharedPreferences for
-/// favorites, cookbooks, and recipe notes.
+/// favorites, cookbooks, recipe notes, and seen recipe IDs.
 class LocalStorageService {
   final SharedPreferences _prefs;
 
   static const String _keyFavorites = 'snap_recipe_favorite_ids';
   static const String _keyCookbooks = 'snap_recipe_cookbooks';
   static const String _keyNotes = 'snap_recipe_notes';
-  static const String _keyInitialized = 'snap_recipe_has_initialized_defaults';
+  static const String _keySeenRecipes = 'snap_recipe_seen_recipe_ids';
+  static const String _keyInitialized = 'snap_recipe_has_initialized_defaults_v2';
 
   LocalStorageService(this._prefs);
 
-  /// Load favorite recipe IDs. On first launch, seeds with default favorites from dummy data.
+  /// Load favorite recipe IDs.
   Set<String> loadFavoriteIds() {
     final hasInit = _prefs.getBool(_keyInitialized) ?? false;
     if (!hasInit) {
-      // First run: Seed from dummy recipes where isFavorite is true
-      final defaultFavorites = dummyRecipes.where((r) => r.isFavorite).map((r) => r.id).toSet();
+      const defaultFavorites = <String>{};
       saveFavoriteIds(defaultFavorites);
       return defaultFavorites;
     }
@@ -97,5 +96,32 @@ class LocalStorageService {
   Future<void> saveNotes(Map<String, String> notes) async {
     final encoded = jsonEncode(notes);
     await _prefs.setString(_keyNotes, encoded);
+  }
+
+  /// Load seen recipe map { recipeId: timestampMs } with 30-day cleanup.
+  Map<String, int> loadSeenRecipeMap() {
+    final raw = _prefs.getString(_keySeenRecipes);
+    if (raw == null) return {};
+    try {
+      final decoded = jsonDecode(raw) as Map<String, dynamic>;
+      final nowMs = DateTime.now().millisecondsSinceEpoch;
+      const thirtyDaysMs = 30 * 24 * 60 * 60 * 1000;
+
+      final cleanedMap = <String, int>{};
+      decoded.forEach((key, val) {
+        final ts = (val as num?)?.toInt() ?? 0;
+        if (nowMs - ts <= thirtyDaysMs) {
+          cleanedMap[key] = ts;
+        }
+      });
+      return cleanedMap;
+    } catch (_) {
+      return {};
+    }
+  }
+
+  Future<void> saveSeenRecipeMap(Map<String, int> seenMap) async {
+    final encoded = jsonEncode(seenMap);
+    await _prefs.setString(_keySeenRecipes, encoded);
   }
 }
